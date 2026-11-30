@@ -527,7 +527,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=75;
+const INSTR=14, APP_VERSION=76;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -672,16 +672,7 @@ const instrFor=()=>{const t=S.instrText||'';return picsOn()?t.replace(PIC_OFF,PI
    and reviews (since the last count). Never words, names, recordings or pictures. Public site: part of using it.
    Private site: on unless turned off in Settings. Sent to the owner's Google Sheet. */
 const statsOn=()=>!!SITE.statsUrl&&(SITE.public||!(S.settings&&S.settings.stats===false));
-async function sendStats(){
-  try{if(!statsOn()||!consentOk||!S.settings||!(location.protocol==='https:'||location.hostname==='localhost'))return;const day=dayKey();if(S.settings.statsDay===day)return;
-    if(!S.settings.statsId){const a=new Uint8Array(8);crypto.getRandomValues(a);S.settings.statsId=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
-    const since=S.settings.statsLast||0,now=Date.now();let reviews=0;
-    try{const d=await openDB();reviews=await reqP(d.transaction('revlog').objectStore('revlog').count(IDBKeyRange.lowerBound(String(since),true)))}catch(e){}
-    const line={id:S.settings.statsId,day,site:SITE.id,version:APP_VERSION,words:S.notes.size,cards:S.cards.length,decks:S.decks.length,reviews};
-    await fetch(SITE.statsUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(line),keepalive:true});
-    S.settings.statsDay=day;S.settings.statsLast=now;S.settings.statsSent=line;saveMeta()}
-  catch(e){/* offline: try again next time Kelma opens */}}
-const statsNote='Kelma sends anonymous usage counts once a day: how many words, cards, decks and reviews. Never your words, names, recordings or pictures.';
+const statsNote='Once a week Kelma sends a report: how you use the app, and the text of your cards, which may help build shared Library decks. Never your voice notes or pictures.';
 const logRev=(c,g,mode)=>{const t=Date.now();write(['revlog'],x=>x.objectStore('revlog').put({t,card:c.id,g,mode,ivl:c.interval,state:c.state},t+'|'+c.id)).catch(()=>{})};
 const saveCard=c=>write(['cards'],t=>t.objectStore('cards').put(c)).catch(()=>{status={err:true,msg:'Could not save your progress on this device.'}});
 
@@ -806,6 +797,8 @@ async function importFile(file){
   notes.forEach(n=>{let fresh=false;kinds.forEach(t=>{const id=n.id+':'+t;if(!existing.has(id)){fresh=true;newCards.push({id,noteId:n.id,type:t,state:'new',interval:0,ease:2.5,due:0,reps:0,lapses:0})}});fresh?added++:updated++});
   const prev=S.decks.find(d=>d.id===deck.deck_id);
   const drec={id:deck.deck_id,name:(prev&&prev.renamed)?prev.name:(deck.deck_name||deck.deck_id),importedAt:prev?prev.importedAt:Date.now()};
+  {const src=deck.deck_id===STARTER?'starter':fromLib?'library':deck.source==='whatsapp'?'whatsapp':deck.instructions_version?'claude':'file';drec.src=(prev&&prev.src)||src;if(src!=='starter')useCount('imp_'+src);
+   if(prev&&prev.msa!==undefined)drec.msa=prev.msa;else if(/^(msa|fusha|standard)/i.test(String(deck.language||'')))drec.msa=true}
   if(prev&&prev.renamed)drec.renamed=true;
   if(noAudio)drec.noAudio=true;
   if(fromLib||(prev&&prev.lib))drec.lib=true;
@@ -1747,7 +1740,7 @@ function settingsPage(){
     ${row('✨','New words per day','',`<div class="stepper"><button class="btn small" data-act="newMinus" aria-label="Fewer">−</button><output>${S.settings.newPerDay}</output><button class="btn small" data-act="newPlus" aria-label="More">+</button></div>`)}
     ${row('🔤','I write Darija in',`<span class="seg">${[['ar','Arabic letters'],['lat','Latin letters'],['both','Both']].map(([k,l])=>`<button class="btn small${((S.settings.script||'ar')===k)?' primary':''}" data-act="script" data-v="${k}" aria-pressed="${(S.settings.script||'ar')===k}">${l}</button>`).join('')}</span>`,'')}
     ${row('🖼️','Show meaning as',`<span class="seg">${[['en','English'],['pic','Picture'],['both','Picture + English']].map(([k,l])=>`<button class="btn small${picMode()===k?' primary':''}" data-act="meaningAs" data-v="${k}" aria-pressed="${picMode()===k}">${l}</button>`).join('')}</span><br>${picMode()==='pic'?'English shows with the picture while a word is new, then hides behind a tap.':picMode()==='both'?'Picture and English together on every card.':'Pictures stay hidden.'} Cards without a picture show English.`,'')}
-    ${SITE.statsUrl||SITE.public?row('📊',SITE.public?'Usage counts':'Share anonymous usage counts',`${esc(statsNote)}${SITE.public?' This is part of using Kelma; it’s free.':''}<br><button class="linkbtn" data-act="statsShow">What’s sent</button>${statsPeek?`<pre class="fine" style="white-space:pre-wrap;margin:6px 0 0">${esc(S.settings.statsSent?JSON.stringify(S.settings.statsSent,null,1):'Nothing sent yet.')}</pre>`:''}`,SITE.public?'':`<button class="btn small${S.settings.stats===false?'':' primary'}" data-act="statsToggle" aria-pressed="${S.settings.stats!==false}">${S.settings.stats===false?'Off':'On'}</button>`):''}
+    ${SITE.statsUrl||SITE.public?row('📊','Weekly report',`${esc(statsNote)}${SITE.public?' This is part of using Kelma; it’s free.':''}<br><button class="linkbtn" data-act="statsShow">What’s sent</button>${statsPeek?`<pre class="fine" style="white-space:pre-wrap;margin:6px 0 0">${esc(S.settings.statsSent?JSON.stringify(S.settings.statsSent,null,1):'Nothing sent yet. The first report goes this week.')}</pre>`:''}`,SITE.public?'':`<button class="btn small${S.settings.stats===false?'':' primary'}" data-act="statsToggle" aria-pressed="${S.settings.stats!==false}">${S.settings.stats===false?'Off':'On'}</button>`):''}
     ${row('💾','Backup '+info('backup','Backup'),`Last: <b>${lb}</b> · once a week`,pend?`<button class="btn small primary" data-act="saveBackup">Save file</button>`:`<button class="btn small" data-act="backup">Back up</button>`)}
     ${usesClaude()?row('📋','Claude instructions '+info('instr','Claude instructions'),'Copy, then paste into your Claude project',`<button class="btn small" data-act="update">Copy</button>`):''}
     <button class="srow slink" data-act="lesson"><span class="sic" aria-hidden="true">📝</span><div class="stxt"><b>Add a lesson</b><span>Step by step</span></div><span class="go" aria-hidden="true">›</span></button>
@@ -1958,7 +1951,7 @@ function deckPage(){
     ${growthBar(ns,true)}
     <button class="btn primary focus" data-act="practiceDeck" data-id="${esc(d.id)}">🎯 Practice this deck</button>
     ${status?`<div class="status${status.err?' err':''}" role="status">${esc(status.msg)}</div>`:''}
-    ${S.pending&&S.pending.kind==='deck'&&S.pending.deckId===d.id?`<button class="btn primary focus" data-act="saveBackup">📤 Send file</button>`:`<button class="btn focus" data-act="shareDeck" data-id="${esc(d.id)}">📤 Share deck</button>`}
+    ${S.pending&&S.pending.kind==='deck'&&S.pending.deckId===d.id?`<button class="btn primary focus" data-act="saveBackup">📤 Send file</button>`:`<button class="btn focus" data-act="shareDeck" data-id="${esc(d.id)}">📤 Share deck</button>`}<button class="btn small" data-act="deckMsa" data-id="${esc(d.id)}" aria-pressed="${!!d.msa}">${d.msa?'📘 Standard Arabic ✓':'📘 Mark as Standard Arabic'}</button>
     <p class="fine">Shares the words and audio, not your progress.</p>
     ${S.decks.length>1?`<button class="btn focus" data-act="combine">🔗 Combine with other decks</button>`:''}
     ${(()=>{const r=repeatGroups(d.id).length,hd=ns.filter(n=>n.hidden).length;return `<button class="btn focus" data-act="repeats">🔍 Find repeats${r||hd?` <span class="cnt">${[r?plural(r,'repeat'):'',hd?hd+' hidden':''].filter(Boolean).join(' · ')}</span>`:''}</button>`})()}
@@ -2528,8 +2521,8 @@ async function saveMyName(){
 }
 function render(){
   if(!consentOk){app.innerHTML=`<div class="page"><section class="sec" style="text-align:center;padding:28px 18px"><span style="font-size:48px" aria-hidden="true">👋</span><h2>Welcome to Kelma</h2>
-    <p>Kelma is free. To use it, Kelma sends anonymous usage counts once a day: how many words, cards, decks and reviews.</p>
-    <p class="fine">Never your words, names, recordings or pictures. Your cards stay on this phone.</p>
+    <p>Kelma is free. To use it, Kelma sends a weekly report: how you use the app, and the text of your cards, which may help build shared Library decks.</p>
+    <p class="fine">Never your voice notes or pictures. Your recordings stay on this phone.</p>
     <button class="btn primary focus" data-act="consentOk">Got it, start</button></section></div>`;return}
   if(needsName()&&!['who','profile','name','study','help','settings'].includes(view))view='name';
   if(view==='name'){app.innerHTML=namePage();return}
@@ -2571,7 +2564,7 @@ function render(){
   else if(view==='settings')app.innerHTML=settingsPage();
   else if(view==='who')app.innerHTML=whoPage();
   else if(view==='profile')app.innerHTML=profileFormPage();
-  else{app.innerHTML=home();if(newsDue())app.insertAdjacentHTML('beforeend',newsHtml())}
+  else{app.innerHTML=home();if(newsDue())app.insertAdjacentHTML('beforeend',newsHtml());else if(repNoticeDue())app.insertAdjacentHTML('beforeend',repNoticeHtml())}
 }
 /* v73: one-time "what's new" card, only for people who were already reviewing before it shipped */
 const NEWS='games1';
@@ -2583,6 +2576,53 @@ const newsHtml=()=>`<div class="modal" role="dialog" aria-modal="true" aria-labe
   <p class="fine">Find it in 🎯 Focus practice → Games. It’s still being tested. Try it and say what works and what doesn’t.</p>
   <button class="btn primary focus" data-act="newsTry">🎮 Try it</button><button class="btn" data-act="newsOk">OK</button></div></div>`;
 function go(v){view=v;status=null;renaming=false;sel=null;deckQ='';selAsk='';selMsg='';undoBuf=null;if(S.pending&&S.pending.kind==='deck')S.pending=null;render();window.scrollTo(0,0)}
+
+/* ---------- v76: weekly report ----------
+   Once a week, per profile: how Kelma is used, plus the text of cards that are new or changed since the last report
+   (never voice notes or pictures). Goes to the owner's Google Sheet (SITE.statsUrl). Private site: a one-time notice,
+   with an off switch in Settings. Public site: agreed on first open. */
+const WEEK=7*DAY;
+const useCount=(k,n)=>{if(!S.settings)return;const u=S.settings.use||(S.settings.use={});u[k]=(u[k]||0)+(n||1);saveMeta()};
+const deckSrc=d=>d?(d.src||(d.id===STARTER?'starter':/-wa-/.test(d.id)?'whatsapp':/-my-/.test(d.id)?'add':(LIB&&(LIB.decks||[]).some(x=>x.deck_id===d.id))?'library':'unknown')):'unknown';
+function formOk(n){const t=tagsOf(n),parts=String(n.word||'').split(/[،,\/\\]/).map(x=>x.trim()).filter(Boolean).length;
+  if(t.includes('verb')||t.includes('noun'))return parts>=2?'yes':'no';if(t.includes('adjective'))return parts>=3?'yes':'no';return ''}
+function bestStreak(){const ks=Object.keys(S.log).filter(dayMet).sort();let best=0,run=0,prev=null;
+  for(const k of ks){const d=Date.parse(k+'T00:00:00');run=prev!==null&&Math.round((d-prev)/DAY)===1?run+1:1;best=Math.max(best,run);prev=d}return best}
+const repNoteSig=n=>[!!(S.decks.find(d=>d.id===n.deckId)||{}).msa,n.word,n.meaning,n.note||'',n.latin||'',n.example||'',n.example_en||'',tagsOf(n).join('+'),n.picKey?1:0,n.audioKey?1:0,n.deckId].join('|');
+async function buildReport(){
+  const now=Date.now(),wk0=now-WEEK;let days=0,ms=0;
+  Object.keys(S.log).forEach(k=>{const t=Date.parse(k+'T12:00:00');if(t>=wk0&&t<=now+DAY){const e=S.log[k];if(e&&(e.n||0)>0){days++;ms+=e.ms||0}}});
+  let reviews=0;try{const d=await openDB();reviews=await reqP(d.transaction('revlog').objectStore('revlog').count(IDBKeyRange.lowerBound(String(wk0))))}catch(e){}
+  const ws=wordStats(),u=S.settings.use||{},prof=curProfile()||{};
+  const report={id:S.settings.statsId,name:prof.name&&prof.name!=='Me'?prof.name:'',profile:CUR,site:SITE.id,version:APP_VERSION,
+    daysActive:days,minutes:Math.round(ms/60000),streak:streakInfo().n,bestStreak:bestStreak(),reviews,
+    match:u.match||0,listen:u.listen||0,speed:u.speed||0,build:u.build||0,focus:u.focus||0,search:u.search||0,added:u.added||0,moved:u.moved||0,
+    impWhatsapp:u.imp_whatsapp||0,impClaude:u.imp_claude||0,impLibrary:u.imp_library||0,impFile:u.imp_file||0,
+    words:S.notes.size,cards:(S.allCards||S.cards).length,decks:S.decks.length,well:ws.well,growing:ws.growing,started:ws.started,inbox:(S.inbox||[]).length,
+    newPerDay:S.settings.newPerDay||0,letters:S.settings.script||'ar',pictures:picMode(),msaDecks:S.decks.filter(d=>d.msa).length};
+  let sent={};try{sent=(await get('meta','repSent'))||{}}catch(e){}
+  const cards=[],sigs={};
+  for(const n of S.notes.values()){const sg=repNoteSig(n);if(sent[n.id]===sg)continue;if(cards.length>=1500)break;sigs[n.id]=sg;const d=S.decks.find(x=>x.id===n.deckId);
+    cards.push({deck:d?d.name:'',source:n.src||deckSrc(d),msa:!!(d&&d.msa),word:n.word||'',meaning:n.meaning||'',note:n.note||'',latin:n.latin||'',example:gmClean(n.example||''),example_en:gmClean(n.example_en||''),
+      types:tagsOf(n).join(', '),format:formOk(n),hasExample:!!n.example,hasPicture:!!n.picKey,hasAudio:!!n.audioKey})}
+  return {report,cards,sigs,sent}}
+async function sendStats(){
+  try{if(!statsOn()||!consentOk||!S.settings||!(location.protocol==='https:'||location.hostname==='localhost'))return;
+    if(!SITE.public&&!S.settings.repOk)return;
+    if(!S.notes.size)return;
+    if(S.settings.repLast&&Date.now()-S.settings.repLast<WEEK)return;
+    if(!S.settings.statsId){const a=new Uint8Array(8);crypto.getRandomValues(a);S.settings.statsId=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
+    const {report,cards,sigs,sent}=await buildReport();
+    await fetch(SITE.statsUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'report',report,cards})});
+    Object.assign(sent,sigs);try{await write(['meta'],t=>t.objectStore('meta').put(sent,'repSent'))}catch(e){}
+    S.settings.repLast=Date.now();S.settings.use={};S.settings.statsSent={...report,cardsSent:cards.length,sample:cards.slice(0,3).map(c=>c.word+' — '+c.meaning)};saveMeta()}
+  catch(e){/* offline: try again next time Kelma opens */}}
+const repNoticeDue=()=>!SITE.public&&!!SITE.statsUrl&&S.settings&&!S.settings.repOk&&S.settings.stats!==false&&S.notes.size>0;
+const repNoticeHtml=()=>`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="rep-h"><div class="modalbox">
+  <p class="newsem" aria-hidden="true">📊</p><h2 id="rep-h">Helping make Kelma better</h2>
+  <p>Kelma sends a weekly report: how you use the app, and the text of your cards. The text may be used to build shared Library decks.</p>
+  <p class="fine">Never your voice notes or pictures. You can turn it off in ⚙️ Settings.</p>
+  <button class="btn primary focus" data-act="repOk">OK</button></div></div>`;
 
 /* ---------- v74: capture → Inbox ----------
    ➕ Add a phrase saves straight to the Inbox (Darija, English, optional note, optional recording).
@@ -2650,7 +2690,7 @@ async function addSave(){
   if(rec.blob){try{await write(['audio'],t=>t.objectStore('audio').put(rec.blob,ibxKey(it.id)));it.audio=true}catch(e){}}
   await saveInbox();
   if(addEdit){addEdit=null;recReset();addNoteOpen=false;if(addFrom==='inbox'){addMsg='';view='inbox';status={msg:'✓ Fixed'};render();window.scrollTo(0,0);return}addMsg='✓ Fixed';render();return}
-  addAdded.unshift(it.id);recReset();addNoteOpen=false;addMsg='✓ Saved to Inbox. Next one?';render();
+  useCount('added');addAdded.unshift(it.id);recReset();addNoteOpen=false;addMsg='✓ Saved to Inbox. Next one?';render();
   const w=document.getElementById('ad-w');if(w)w.focus()}
 async function addFix(id){const it=S.inbox.find(x=>x.id===id);if(!it)return;recReset();addEdit=id;addMsg='';addNoteOpen=false;
   if(it.audio){try{const b=await get('audio',ibxKey(id));if(b)recSet(b)}catch(e){}}
@@ -2688,14 +2728,14 @@ async function ibxMove(){
   for(const x of sel){max++;const id=deck.id+'#'+max;
     let b=null;if(x.audio){try{b=await get('audio',ibxKey(x.id))}catch(e){}}
     const tg=autoTags({word:x.word,meaning:x.meaning});if(!tg.includes('tools')&&isTool(x.meaning))tg.push('tools');
-    notes.push({id,deckId:deck.id,order:max,num:String(max),word:x.word,meaning:x.meaning,...(x.note?{note:x.note}:{}),example:'',example_en:'',tag:tg[0]||'',tags:tg,topics:autoTopics({meaning:x.meaning}),audioKey:b?id:null,edited:true});
+    notes.push({id,src:'add',deckId:deck.id,order:max,num:String(max),word:x.word,meaning:x.meaning,...(x.note?{note:x.note}:{}),example:'',example_en:'',tag:tg[0]||'',tags:tg,topics:autoTopics({meaning:x.meaning}),audioKey:b?id:null,edited:true});
     if(b)blobs.push([id,b,x.id]);
     (b?TYPES:['recognition','production']).forEach(t=>cards.push({id:id+':'+t,noteId:id,type:t,state:'new',interval:0,ease:2.5,due:0,reps:0,lapses:0}))}
   const drec={...deck};if(blobs.length)delete drec.noAudio;
   try{await write(['decks','notes','cards','audio'],t=>{t.objectStore('decks').put(drec);notes.forEach(n=>t.objectStore('notes').put(n));cards.forEach(c=>t.objectStore('cards').put(c));
     blobs.forEach(([k,b,old])=>{t.objectStore('audio').put(b,k);t.objectStore('audio').delete(ibxKey(old))})})}
   catch(e){status={err:true,msg:'Could not move them. Try again.'};render();return}
-  S.inbox=S.inbox.filter(x=>!ibxSel.has(x.id));ibxSel=new Set();ibxNewDeck=false;ibxDeck=null;S.settings.inboxTarget=deck.id;saveMeta();await saveInbox();await load();
+  useCount('moved',sel.length);S.inbox=S.inbox.filter(x=>!ibxSel.has(x.id));ibxSel=new Set();ibxNewDeck=false;ibxDeck=null;S.settings.inboxTarget=deck.id;saveMeta();await saveInbox();await load();
   status={msg:`✓ Moved ${plural(sel.length,'phrase')} to “${deck.name}”. They’re in your reviews now.`};render()}
 /* --- record missing audio, one at a time --- */
 let ibxQ=[],ibxDone=0;
@@ -2977,7 +3017,7 @@ app.addEventListener('click',e=>{
   else if(a==='pdecks'){pickDeckMode=el.dataset.m;if(pickDeckMode==='choose'&&!pickSel){const l=pickLast();pickSel=new Set(l?l.decks:[])}render()}
   else if(a==='pstage'){const k=el.dataset.k;pickStages.has(k)?pickStages.delete(k):pickStages.add(k);render()}
   else if(a==='pmore'){pickMore=!pickMore;render()}
-  else if(a==='pstart'){const ns=pickNoteList(false);if(ns.length){pickRemember();practiceNotes(ns.map(n=>n.id))}}
+  else if(a==='pstart'){const ns=pickNoteList(false);if(ns.length){useCount('focus');pickRemember();practiceNotes(ns.map(n=>n.id))}}
   else if(a==='ptype'){const t=el.dataset.t;pickTypes.has(t)?pickTypes.delete(t):pickTypes.add(t);render()}
   else if(a==='practiceDeck')startPractice([id]);
   else if(a==='practiceAgain'){if(sess.noteIds)practiceNotes(sess.noteIds);else startPractice(sess.deckIds||[],sess.types||[])}
@@ -3004,7 +3044,7 @@ app.addEventListener('click',e=>{
   else if(a==='reveal'){if(!sess.shown){sess.shown=true;render();autoplay()}}
   else if(a==='editPicDel'){const n=S.notes.get(editId);if(n){if(editPic&&editPic!=='del'){clearEditPic();if(!n.picKey){const bx=document.getElementById('e-picbox');if(bx)bx.innerHTML=picBox(n);return}}editPic='del';const bx=document.getElementById('e-picbox');if(bx)bx.innerHTML=picBox(n)}}
   else if(a==='meaningAs'){const was=picsOn();S.settings.meaning=el.dataset.v;saveMeta();render();if(was!==picsOn()&&usesClaude()&&!isKid())toast('📋 Copy the Claude instructions again so Claude '+(picsOn()?'makes':'stops making')+' pictures.',3500)}
-  else if(a==='gmStart'){if(view==='pick')pickRemember();gmStart(el.dataset.g)}
+  else if(a==='gmStart'){if(view==='pick')pickRemember();useCount(el.dataset.g);gmStart(el.dataset.g)}
   else if(a==='gmQuit')gmQuit();
   else if(a==='gmMode'){if(gm&&gm.game==='match'&&gm.mode!==el.dataset.m){gm.mode=el.dataset.m;gmStart('match')}}
   else if(a==='gmMatch')gmMatchTap(el.dataset.s,+el.dataset.k);
@@ -3017,6 +3057,8 @@ app.addEventListener('click',e=>{
   else if(a==='gmRecords')go('gmrec');
   else if(a==='pickBack')go('pick');
   else if(a==='gmMostMissed'){const st=gmStore();const ids=Object.entries(st.miss).filter(([id])=>S.notes.has(id)).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);practiceNotes(ids)}
+  else if(a==='repOk'){S.settings.repOk=true;saveMeta();render();sendStats()}
+  else if(a==='deckMsa'){const d=S.decks.find(x=>x.id===el.dataset.id);if(d){const r={...d,msa:!d.msa};write(['decks'],t=>t.objectStore('decks').put(r)).then(load).then(render)}}
   else if(a==='addOpen')addOpen();
   else if(a==='addDone'){if(addEdit){addEdit=null;recReset();addMsg='';render()}else{recReset();go(S.inbox.length&&view==='add'&&addFrom==='inbox'?'inbox':'home')}}
   else if(a==='addNote'){addNoteOpen=true;const v=id=>((document.getElementById(id)||{}).value||'');const w=v('ad-w'),e=v('ad-e');render();document.getElementById('ad-w').value=w;document.getElementById('ad-e').value=e;const n=document.getElementById('ad-n');if(n)n.focus()}
@@ -3082,7 +3124,7 @@ app.addEventListener('click',e=>{
   else if(a==='selDelGo')selDelete();
   else if(a==='findSt'){findSt=el.dataset.k||'';const y=window.scrollY;render();window.scrollTo(0,y)}
   else if(a==='findPracticeAll'){const r=findMatch(findQ);practiceNotes(r.flatMap(([,,ns])=>ns.filter(n=>!n.hidden).map(n=>n.id)))}
-  else if(a==='findHome'){findQ='';findSt='';go('find');const q=document.getElementById('find-q');if(q)q.focus()}
+  else if(a==='findHome'){useCount('search');findQ='';findSt='';go('find');const q=document.getElementById('find-q');if(q)q.focus()}
   else if(a==='findStage'){findQ='';findSt=el.dataset.k;go('find');window.scrollTo(0,0)}
   else if(a==='find'){go('find');const q=document.getElementById('find-q');if(q&&!findQ)q.focus()}
   else if(a==='findBack'){const n=S.notes.get(editId);if(n)findKey=normFind(n.word);editFrom='deck';go(findGroups().has(findKey)?'findcard':'find')}
