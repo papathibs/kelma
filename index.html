@@ -569,7 +569,7 @@ const PLAY='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><pat
 /* ---------- v70: which site this copy is ----------
    One codebase, two sites. tools/build-public.py rewrites the SITE line for the public copy (kelma-learn):
    no quotes, no private Library, its own storage, and usage counts are part of using it. */
-const SITE={id:'kelma',public:false,home:'papathibs.github.io/kelma',statsUrl:''};
+const SITE={id:'kelma',public:false,home:'papathibs.github.io/kelma',statsUrl:'https://script.google.com/macros/s/AKfycbzw6i1XJ3-Nby3_vArH5FDs90nvcTb12GQJdX30Iudh2_t-t1v1wmiTYMvnV5Uz-dzv/exec'};
 const DBP=SITE.public?'kelmalearn':'kelma';
 const dbs=new Map();let DBN=DBP;
 function openNamed(name){if(dbs.has(name))return dbs.get(name);const p=new Promise((res,rej)=>{let r;try{r=indexedDB.open(name,2)}catch(e){rej(e);return}
