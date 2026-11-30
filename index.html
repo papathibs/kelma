@@ -527,7 +527,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=77;
+const INSTR=14, APP_VERSION=78;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -2609,6 +2609,7 @@ async function buildReport(){
 async function sendStats(){
   try{if(!statsOn()||!consentOk||!S.settings||!(location.protocol==='https:'||location.hostname==='localhost'))return;
     if(!SITE.public&&!S.settings.repOk)return;
+    if(!S.settings.repReset1){S.settings.repReset1=true;delete S.settings.repLast;try{await write(['meta'],t=>t.objectStore('meta').delete('repSent'))}catch(e){}saveMeta()}/* v78: v76 reports were refused by the Sheet; send everything once more */
     if(!S.notes.size)return;
     if(S.settings.repLast&&Date.now()-S.settings.repLast<WEEK)return;
     if(!S.settings.statsId){const a=new Uint8Array(8);crypto.getRandomValues(a);S.settings.statsId=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
