@@ -527,7 +527,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=76;
+const INSTR=14, APP_VERSION=77;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -2595,7 +2595,7 @@ async function buildReport(){
   let reviews=0;try{const d=await openDB();reviews=await reqP(d.transaction('revlog').objectStore('revlog').count(IDBKeyRange.lowerBound(String(wk0))))}catch(e){}
   const ws=wordStats(),u=S.settings.use||{},prof=curProfile()||{};
   const report={id:S.settings.statsId,name:prof.name&&prof.name!=='Me'?prof.name:'',profile:CUR,site:SITE.id,version:APP_VERSION,
-    daysActive:days,minutes:Math.round(ms/60000),streak:streakInfo().n,bestStreak:bestStreak(),reviews,
+    daysActive:days,minutes:Math.round(ms/60000),streak:streakInfo().n,bestStreak:(S.settings.bestStreak=Math.max(bestStreak(),streakInfo().n,S.settings.bestStreak||0)),reviews,
     match:u.match||0,listen:u.listen||0,speed:u.speed||0,build:u.build||0,focus:u.focus||0,search:u.search||0,added:u.added||0,moved:u.moved||0,
     impWhatsapp:u.imp_whatsapp||0,impClaude:u.imp_claude||0,impLibrary:u.imp_library||0,impFile:u.imp_file||0,
     words:S.notes.size,cards:(S.allCards||S.cards).length,decks:S.decks.length,well:ws.well,growing:ws.growing,started:ws.started,inbox:(S.inbox||[]).length,
