@@ -324,7 +324,10 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .week .d{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);font-weight:700}
 .week .dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px}
 .week .met .dot{background:var(--fire);border-color:var(--fire);color:#fff}
-.week .rest .dot{border-style:dashed;border-color:var(--muted)}
+.week .rest .dot{border-style:dashed;border-color:var(--muted);font-size:16px}
+.week button.d{background:none;border:0;padding:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.week .plan .dot{border-style:dashed;border-color:var(--fire);font-size:16px}
+.resthint{margin:6px 0 0;text-align:center}
 .week .now .dot{border-color:var(--fire)}
 .week .now{color:var(--ink)}
 .goal{display:flex;flex-direction:column;gap:6px}
@@ -527,7 +530,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=78;
+const INSTR=14, APP_VERSION=79;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -1193,7 +1196,7 @@ function showCel(){
 }
 function logCleared(){const k=iso(Date.now());const e=S.log[k]||{n:0,cleared:false};if(e.n>0&&!e.cleared){e.cleared=true;S.log[k]=e;saveLog()}}
 const saveLog=()=>write(['meta'],t=>t.objectStore('meta').put(S.log,'log')).catch(()=>{});
-/* Streak: count studied days going back from today. One missed day per Mon–Sun week is forgiven; a second miss in the same week ends the streak. Today never counts as missed. */
+/* Streak: count studied days going back from today. One rest day per Mon–Sun week (a missed day, or one planned ahead) is forgiven; a second miss in the same week ends the streak. Today never counts as missed. */
 function streakInfo(){
   const keys=Object.keys(S.log).filter(dayMet).sort();
   const t0=today0(), rest=new Set();
@@ -1208,8 +1211,13 @@ function streakInfo(){
     if(used.has(wk))break;
     used.add(wk);rest.add(k);
   }
-  return {n,rest};
+  /* v79: a rest day planned for today or later this week. Only if this week's rest wasn't already taken by a missed day. */
+  const mon=mondayOf(t0),past=[...rest].find(k=>mondayOf(Date.parse(k+'T00:00:00'))===mon)||'',plan=past?'':restPlan();
+  if(plan)rest.add(plan);
+  return {n,rest,past,plan};
 }
+const restPlan=()=>{const p=S.settings&&S.settings.restPlan;if(!p)return '';const d=Date.parse(p+'T00:00:00'),t0=today0();return d>=t0&&mondayOf(d)===mondayOf(t0)&&!dayMet(p)?p:''};
+const dayName=k=>k===iso(today0())?'Today':new Date(k+'T00:00:00').toLocaleDateString('en',{weekday:'long'});
 /* Stages per word/phrase: started = any card reviewed; growing = all cards reviewed and last answer right; well = all cards on 3+ week gaps. */
 function stageOf(cs){
   if(!cs||!cs.length||cs.every(c=>c.state==='new'))return '';
@@ -1227,18 +1235,21 @@ function wordStats(){
   return r;
 }
 function progressPanel(){
-  const {n,rest}=streakInfo(), t0=today0(), mon=mondayOf(t0), tk=iso(t0);
+  const {n,rest,past,plan}=streakInfo(), t0=today0(), mon=mondayOf(t0), tk=iso(t0), resting=plan===tk;
   const kid=isKid(), ST=stageSet(), kd=S.newDone.done||0, kq=kid?buildQueue(null).length:0;
   const G=kid?Math.max(1,kd+kq):GOAL;
   const e=kid?{n:kd}:(S.log[tk]||{n:0}), met=kid?(kq===0&&kd>0):dayMet(tk), mins=Math.floor(todayMs()/60000), pct=Math.min(100,Math.round(100*todayMs()/GOAL_MS));
   const ws=wordStats();
   const days=['M','T','W','T','F','S','S'].map((l,i)=>{const d=addDays(mon,i),k=iso(d);
-    const cls=dayMet(k)?'met':rest.has(k)?'rest':'';const tod=d===t0?' now':'';
-    return `<div class="d ${cls}${tod}"><span class="dot">${dayMet(k)?'✓':rest.has(k)?'·':''}</span>${l}</div>`}).join('');
+    const cls=dayMet(k)?'met':k===plan?'plan':rest.has(k)?'rest':'';const tod=d===t0?' now':'';
+    const dot=`<span class="dot">${dayMet(k)?'✓':rest.has(k)?'🕊️':''}</span>${l}`;
+    const tap=k===plan||(!past&&d>=t0&&!dayMet(k));
+    return tap?`<button class="d ${cls}${tod}" data-act="restDay" data-k="${k}" aria-label="${k===plan?dayName(k)+' is your rest day. Tap to remove':'Make '+dayName(k)+' your rest day'}">${dot}</button>`:`<div class="d ${cls}${tod}">${dot}</div>`}).join('');
+  const restNote=past?`<p class="fine resthint">🕊️ ${esc(dayName(past))} was your rest day this week.</p>`:plan?'':`<p class="fine resthint">🕊️ Tap a day to plan your rest day.</p>`;
   return `<section class="prog-panel" aria-label="Your progress">
     <div class="streak${n?'':' zero'}"><span class="flame" aria-hidden="true">🔥</span><div><b>${n}</b><span>${n===1?'day in a row':'days in a row'}${n?'':' · study today to start'}</span></div></div>
-    <div class="week" aria-label="This week">${days}</div>
-    <div class="goal${met?' met':''}"><div class="lbl">${met?'<b>✓ Done for today</b>':'<b>🎯 Today</b>'}<span>${Math.min(mins,15)} / 15 min</span></div><div class="track"><i style="width:${met?100:pct}%"></i></div></div>
+    <div class="week" aria-label="This week">${days}</div>${restNote}
+    ${resting&&!met?`<div class="goal rest"><div class="lbl"><b>🕊️ Rest day, enjoy it</b><span>Streak safe</span></div></div>`:`<div class="goal${met?' met':''}"><div class="lbl">${met?'<b>✓ Done for today</b>':'<b>🎯 Today</b>'}<span>${Math.min(mins,15)} / 15 min</span></div><div class="track"><i style="width:${met?100:pct}%"></i></div></div>`}
     <div class="stages">${['started','growing','well'].map(k=>`<button class="stage" data-act="findStage" data-k="${k}" aria-label="See the ${ws[k]} ${ST[k][1]} words"><span class="em" aria-hidden="true">${ST[k][0]}</span><b>${ws[k]}</b><span>${ST[k][1]}</span></button>`).join('')}</div>
 
     ${kid?'':badgeRow()}
@@ -1562,7 +1573,7 @@ const HELP=[
  ['Tutorial',[
   ['tutorial','Go through the tutorial again','Three short levels: 🎯 practice, 📥 import a lesson, 💾 back up. Do any of them again. Your cards don’t change.','<button class="btn small" data-act="tutList">🎓 Open the tutorial</button>']]],
  ['Daily review',[
-  ['streak','What counts for my streak?','A day counts when you do <b>15 minutes of review</b>, or clear everything due. One missed day a week is forgiven. 🎯 Focus practice is extra and doesn’t count.'],
+  ['streak','What counts for my streak?','A day counts when you do <b>15 minutes of review</b>, or clear everything due. One rest day a week keeps your streak. Tap a day on the week strip to plan it, or just take it. 🎯 Focus practice is extra and doesn’t count.'],
   ['today','Too many cards today','Stop at 15 minutes. Kelma tells you when you get there. Leftover cards wait for tomorrow. Have more time? Tap <b>Keep going</b>.'],
   ['stages','My words stay at 🌱','Each card of a word comes the day after the one before: 👂 hear, then 👁️ see, then 🗣️ say. A word reaches 🌿 once all its cards are right. That takes at least 3 days, or 2 for words without audio.'],
   ['wrong','A card is wrong','While reviewing, tap ✏️. Or go to 📚 Decks, open the deck and tap the word. Fix the text, replace the audio, hide it or delete it. Your progress is kept.'],
@@ -1990,7 +2001,7 @@ async function makeWeekCard(){
   const L=['M','T','W','T','F','S','S'];
   for(let i=0;i<7;i++){const d=addDays(mon,i),k=iso(d),cx=150+i*130,cy=600;x.beginPath();x.arc(cx,cy,44,0,Math.PI*2);
     if(dayMet(k)){x.fillStyle=fire;x.fill();x.fillStyle='#fff';x.font='700 42px '+F;x.textAlign='center';x.fillText('✓',cx,cy+15)}
-    else{x.lineWidth=5;x.strokeStyle=rest.has(k)?'rgba(255,255,255,.5)':'rgba(255,255,255,.25)';if(rest.has(k))x.setLineDash([10,10]);x.stroke();x.setLineDash([])}
+    else{x.lineWidth=5;x.strokeStyle=rest.has(k)?'rgba(255,255,255,.5)':'rgba(255,255,255,.25)';if(rest.has(k))x.setLineDash([10,10]);x.stroke();x.setLineDash([]);if(rest.has(k)){x.font='40px '+F;x.textAlign='center';x.fillText('🕊️',cx,cy+14)}}
     x.fillStyle=d===t0?ink:soft;x.font='700 32px '+F;x.textAlign='center';x.fillText(L[i],cx,cy+92)}
   x.textAlign='left';x.fillStyle=soft;x.font='700 28px '+F;x.fillText('THIS WEEK',90,770);
   [[`${wk.days}/7`,'days studied'],[String(wk.cards),'cards reviewed'],[String(wk.fresh),'new words']].forEach((v,i)=>{const bx=90+i*310;
@@ -2586,8 +2597,12 @@ const useCount=(k,n)=>{if(!S.settings)return;const u=S.settings.use||(S.settings
 const deckSrc=d=>d?(d.src||(d.id===STARTER?'starter':/-wa-/.test(d.id)?'whatsapp':/-my-/.test(d.id)?'add':(LIB&&(LIB.decks||[]).some(x=>x.deck_id===d.id))?'library':'unknown')):'unknown';
 function formOk(n){const t=tagsOf(n),parts=String(n.word||'').split(/[،,\/\\]/).map(x=>x.trim()).filter(Boolean).length;
   if(t.includes('verb')||t.includes('noun'))return parts>=2?'yes':'no';if(t.includes('adjective'))return parts>=3?'yes':'no';return ''}
-function bestStreak(){const ks=Object.keys(S.log).filter(dayMet).sort();let best=0,run=0,prev=null;
-  for(const k of ks){const d=Date.parse(k+'T00:00:00');run=prev!==null&&Math.round((d-prev)/DAY)===1?run+1:1;best=Math.max(best,run);prev=d}return best}
+/* v79: same rule as streakInfo — one missed day per Mon–Sun week doesn't break the run. */
+function bestStreak(){const ks=Object.keys(S.log).filter(dayMet).sort();if(!ks.length)return 0;let best=0,run=0;const used=new Set(),t0=today0();
+  for(let d=Date.parse(ks[0]+'T00:00:00'),i=0;d<=t0&&i<5000;d=addDays(d,1),i++){const k=iso(d);
+    if(dayMet(k)){run++;best=Math.max(best,run);continue}
+    if(d===t0)break;const wk=mondayOf(d);if(run&&!used.has(wk)){used.add(wk);continue}run=0}
+  return best}
 const repNoteSig=n=>[!!(S.decks.find(d=>d.id===n.deckId)||{}).msa,n.word,n.meaning,n.note||'',n.latin||'',n.example||'',n.example_en||'',tagsOf(n).join('+'),n.picKey?1:0,n.audioKey?1:0,n.deckId].join('|');
 async function buildReport(){
   const now=Date.now(),wk0=now-WEEK;let days=0,ms=0;
@@ -3126,6 +3141,7 @@ app.addEventListener('click',e=>{
   else if(a==='findSt'){findSt=el.dataset.k||'';const y=window.scrollY;render();window.scrollTo(0,y)}
   else if(a==='findPracticeAll'){const r=findMatch(findQ);practiceNotes(r.flatMap(([,,ns])=>ns.filter(n=>!n.hidden).map(n=>n.id)))}
   else if(a==='findHome'){useCount('search');findQ='';findSt='';go('find');const q=document.getElementById('find-q');if(q)q.focus()}
+  else if(a==='restDay'){const k=el.dataset.k;if(S.settings.restPlan===k){delete S.settings.restPlan;toast('Rest day removed',1800)}else{S.settings.restPlan=k;toast(`🕊️ ${dayName(k)} is your rest day. Tap again to undo.`,2800)}saveMeta();render()}
   else if(a==='findStage'){findQ='';findSt=el.dataset.k;go('find');window.scrollTo(0,0)}
   else if(a==='find'){go('find');const q=document.getElementById('find-q');if(q&&!findQ)q.focus()}
   else if(a==='findBack'){const n=S.notes.get(editId);if(n)findKey=normFind(n.word);editFrom='deck';go(findGroups().has(findKey)?'findcard':'find')}
