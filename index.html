@@ -530,7 +530,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=80;
+const INSTR=14, APP_VERSION=81;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -1045,8 +1045,8 @@ function waEditForm(c,i){const lat=!c.lat&&((S.settings&&S.settings.script)==='b
     ${lat?`<label for="wa-e-lat">Latin spelling (optional)</label><input class="search" id="wa-e-lat" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(c.latin||'')}">`:''}
     <label for="wa-e-mean">English</label><textarea id="wa-e-mean" rows="2">${esc(c.meaning)}</textarea>
     <button class="btn small" data-act="waShift" data-i="${i}">↓ English is missing — move text down</button>
-    <label for="wa-e-ex">Example (Darija, optional)</label><textarea id="wa-e-ex" dir="auto" ${c.lat?'':'lang="ar"'} rows="2">${esc(c.example||'')}</textarea>
-    <label for="wa-e-exen">Example (English, optional)</label><textarea id="wa-e-exen" rows="2">${esc(c.example_en||'')}</textarea>
+    <label for="wa-e-ex">Example sentence (optional)</label><textarea id="wa-e-ex" dir="auto" ${c.lat?'':'lang="ar"'} rows="2">${esc(c.example||'')}</textarea>
+    <label for="wa-e-exen">Example sentence in English (optional)</label><textarea id="wa-e-exen" rows="2">${esc(c.example_en||'')}</textarea>
     <div class="wachoice">${c.f?`<button class="btn small" data-act="waPlay" data-i="${i}">▶ Play</button>`:''}<button class="btn small primary" data-act="waEditSave" data-i="${i}">✓ Save</button><button class="btn small" data-act="waEditCancel">Cancel</button></div></div>`}
 const waVal=id=>{const e=document.getElementById(id);return e?e.value.trim():null};
 const waFile=(zip,name)=>Object.values(zip.files).find(f=>!f.dir&&!f.name.startsWith('__MACOSX')&&f.name.split('/').pop()===name);
@@ -2254,8 +2254,8 @@ function cardPage(){
     <label for="e-word">Darija</label><textarea id="e-word" dir="auto" lang="ar" rows="2">${esc(n.word)}</textarea>
     <label for="e-lat">Latin spelling (optional)</label><input class="search" id="e-lat" dir="ltr" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(n.latin||'')}">
     <label for="e-mean">English</label><textarea id="e-mean" rows="2">${esc(n.meaning)}</textarea>
-    <label for="e-ex">Example (Darija, optional)</label><textarea id="e-ex" dir="auto" lang="ar" rows="2">${esc(n.example||'')}</textarea>
-    <label for="e-exen">Example (English, optional)</label><textarea id="e-exen" rows="2">${esc(n.example_en||'')}</textarea>
+    <label for="e-ex">Example sentence (optional)</label><textarea id="e-ex" dir="auto" lang="ar" rows="2">${esc(n.example||'')}</textarea>
+    <label for="e-exen">Example sentence in English (optional)</label><textarea id="e-exen" rows="2">${esc(n.example_en||'')}</textarea>
     <label for="e-note">📝 Note (optional)</label><textarea id="e-note" rows="2" placeholder="When people say it, what it really means">${esc(n.note||'')}</textarea>
     <span class="lbl2">Topic <span class="fine">(up to 2)</span></span><div class="tagpick">${topts}</div>
     <span class="lbl2">Type <span class="fine">(tap all that fit)</span></span><div class="tagpick">${opts}</div>
