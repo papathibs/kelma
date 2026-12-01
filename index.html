@@ -428,7 +428,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.08)}
 .selbar .in{max-width:560px;margin:0 auto}.selbar .row{flex-wrap:wrap;gap:6px}.selbar p{margin:0 0 8px;font-weight:700}
 .selcount{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.selcount p{margin:0!important}
-.selsheet{max-height:46vh;overflow:auto;margin-bottom:8px}.selsheet .sr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.selsheet{max-height:46vh;overflow:auto;margin-bottom:8px}.mvlist .btn{display:block;width:100%;text-align:left;margin:0 0 6px}.mvnew{display:flex;gap:6px;align-items:center}.mvnew .search{flex:1;margin:0}.mvnew .btn{width:auto;margin:0;white-space:nowrap}.selsheet .sr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .page.selecting{padding-bottom:260px}
 #undo{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 18px;border-radius:999px;font-weight:700;display:none;align-items:center;gap:12px;z-index:101;white-space:nowrap}
 #undo.on{display:flex}#undo button{background:var(--bg);color:var(--ink);border:none;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700}
@@ -530,7 +530,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=82;
+const INSTR=14, APP_VERSION=83;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -2341,14 +2341,18 @@ async function deleteCard(){
 /* ---------- Select several cards (v63) ---------- */
 let deckQ='',sel=null,selAsk='',selMsg='',deckScrollY=0,undoBuf=null;
 function selBar(ns){const ids=ns.filter(n=>sel.has(n.id)),k=ids.length;
-  const msg=selMsg?`<div class="selmsg" role="status"><span>${esc(selMsg)}</span>${undoBuf?`<button class="btn small" data-act="selUndo">↩️ Undo</button>`:''}</div>`:'';
+  const msg=selMsg?`<div class="selmsg" role="status"><span>${esc(selMsg)}</span>${undoBuf?`<button class="btn small" data-act="selUndo">↩️ Undo</button>`:''}</div>${undoBuf&&undoBuf.kind==='move'&&!ns.length?`<div class="row" style="margin-bottom:8px"><span class="fine">This deck is empty now.</span><button class="btn small" style="flex:0 0 auto;width:auto" data-act="selDelEmpty">🗑️ Delete it</button></div>`:''}`:'';
   if(!k)return `<div class="selbar"><div class="in">${msg}<div class="selcount"><p>Tap words to select them.</p><button class="btn small primary" data-act="selDone">Done</button></div></div></div>`;
   const allHid=ids.every(n=>n.hidden);let sheet='';
   if(selAsk==='del')sheet=`<p>Delete ${plural(k,'card')}? Their progress is lost too.</p><div class="row"><button class="btn danger" data-act="selDelGo">🗑️ Delete</button><button class="btn" data-act="selCancel">Cancel</button></div>`;
   else if(selAsk==='types'||selAsk==='topics'){const L=selAsk==='types'?TAGS:TOPICS,has=selAsk==='types'?tagsOf:topicsOf;
     sheet=`<div class="selsheet">${Object.entries(L).map(([key,v])=>{const c=ids.filter(n=>has(n).includes(key)).length;
       return `<div class="sr"><span>${v[0]} ${esc(v[1])}${c?` <span class="fine">· ${c}</span>`:''}</span><span class="row" style="flex-wrap:nowrap"><button class="btn small" data-act="selAdd" data-id="${key}"${c===k?' disabled':''}>Add</button><button class="btn small" data-act="selRem" data-id="${key}"${c?'':' disabled'}>Remove</button></span></div>`}).join('')}</div><div class="row"><button class="btn" data-act="selCancel">✓ Close</button></div>`}
-  else sheet=`<div class="row"><button class="btn danger" data-act="selAsk" data-id="del">🗑️ Delete</button><button class="btn" data-act="selAsk" data-id="types">🏷️ Types</button><button class="btn" data-act="selAsk" data-id="topics">🧭 Topics</button><button class="btn" data-act="selHide">${allHid?'👁️ Show':'🙈 Hide'}</button></div>`;
+  else if(selAsk==='move'){const others=S.decks.filter(x=>x.id!==deckId);
+    sheet=`<p>Move ${plural(k,'card')} to:</p><div class="selsheet mvlist">${others.map(o=>`<button class="btn" data-act="selMoveGo" data-id="${esc(o.id)}"><span aria-hidden="true">${esc(deckIcon(o.id))}</span> ${esc(o.name)} <span class="fine">· ${plural(deckNotes(o.id).length,'word')}</span></button>`).join('')}
+      <div class="mvnew"><input id="sel-new" class="search" maxlength="60" placeholder="New deck name" autocomplete="off" aria-label="New deck name"><button class="btn" data-act="selMoveGo" data-id="__new">➕ New deck</button></div></div>
+      <p class="fine">Progress, audio and pictures move with them.</p><div class="row"><button class="btn" data-act="selCancel">Cancel</button></div>`}
+  else sheet=`<div class="row"><button class="btn danger" data-act="selAsk" data-id="del">🗑️ Delete</button><button class="btn" data-act="selAsk" data-id="move">📦 Move</button><button class="btn" data-act="selAsk" data-id="types">🏷️ Types</button><button class="btn" data-act="selAsk" data-id="topics">🧭 Topics</button><button class="btn" data-act="selHide">${allHid?'👁️ Show':'🙈 Hide'}</button></div>`;
   return `<div class="selbar"><div class="in">${msg}<div class="selcount"><p>${plural(k,'card')} selected</p><span class="row" style="flex-wrap:nowrap"><button class="btn small" data-act="selClear">Clear</button><button class="btn small primary" data-act="selDone">Done</button></span></div>${sheet}</div></div>`}
 function keepY(fn){const y=window.scrollY;fn();render();window.scrollTo(0,y)}
 async function selSave(list,msg){
@@ -2373,10 +2377,43 @@ async function selDelete(){
   catch(e){selMsg='Could not delete. Try again.';render();return}
   undoBuf={notes,cards,audio};sel=new Set();selAsk='';selMsg=`🗑️ ${plural(notes.length,'card')} deleted`;
   const y=window.scrollY;await load();render();window.scrollTo(0,y)}
+async function selMove(target){
+  const src=S.decks.find(x=>x.id===deckId);if(!src)return;
+  const list=deckNotes(deckId).filter(n=>sel.has(n.id));if(!list.length)return;
+  let tgt=S.decks.find(x=>x.id===target&&x.id!==deckId),made=null;
+  if(!tgt){const nm=((document.getElementById('sel-new')||{}).value||'').trim().slice(0,60);
+    if(!nm){const i=document.getElementById('sel-new');if(i){i.focus();i.placeholder='Type a name first'}return}
+    const d=new Date(),rnd=Math.random().toString(36).slice(2,6);
+    tgt=made={id:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'-my-'+rnd,name:nm,importedAt:Date.now(),own:true,...(src.msa?{msa:true}:{})}}
+  let next=Math.max(0,...deckNotes(tgt.id).map(n=>Number(n.num)||n.order||0));
+  const moves=list.map(n=>{next++;const nid=tgt.id+'#'+next;return [n,{...n,id:nid,deckId:tgt.id,num:String(next),order:next,audioKey:n.audioKey?nid:null,...(n.picKey?{picKey:nid+'|pic'}:{})}]});
+  const rec={...tgt};if(moves.some(([o])=>o.audioKey))delete rec.noAudio;else if(made)rec.noAudio=true;
+  try{await rekeyNotes(moves,t=>t.objectStore('decks').put(rec))}catch(e){selMsg='Could not move them. Nothing was changed.';render();return}
+  undoBuf={kind:'move',moves,made:made&&made.id,prev:made?null:tgt};sel=new Set();selAsk='';
+  selMsg=`📦 Moved ${plural(moves.length,'card')} to “${tgt.name}”`;const y=window.scrollY;await load();render();window.scrollTo(0,y)}
 async function selUndo(){const b=undoBuf;if(!b)return;undoBuf=null;
+  if(b.kind==='move'){
+    try{await rekeyNotes(b.moves.map(([o,nn])=>[nn,o]),t=>{const D=t.objectStore('decks');if(b.made)D.delete(b.made);else if(b.prev)D.put(b.prev)})}catch(e){selMsg='Could not undo.';render();return}
+    b.moves.forEach(([o])=>sel&&sel.add(o.id));selMsg=`↩️ ${plural(b.moves.length,'card')} back`;const y=window.scrollY;await load();render();window.scrollTo(0,y);return}
   try{await write(['notes','cards','audio'],t=>{b.notes.forEach(n=>t.objectStore('notes').put(n));b.cards.forEach(c=>t.objectStore('cards').put(c));b.audio.forEach(([k,v])=>t.objectStore('audio').put(v,k))})}catch(e){selMsg='Could not undo.';render();return}
   b.notes.forEach(n=>sel&&sel.add(n.id));selMsg=`↩️ ${plural(b.notes.length,'card')} back`;const y=window.scrollY;await load();render();window.scrollTo(0,y)}
 function backToDeck(msg){const n=editId&&S.notes.get(editId);if(n)deckId=n.deckId;view='deck';status=null;renaming=false;render();window.scrollTo(0,deckScrollY);if(msg)toast(msg,1800)}
+/* Give notes new ids (and decks), carrying their cards, progress history, audio and pictures. moves=[[oldNote,newNote]]. Used by Combine, Move and Undo. */
+async function rekeyNotes(moves,extra){
+  const cardMap=new Map(),blobs=new Map(),pblobs=new Map();
+  for(const [o,nn] of moves){if(o.audioKey&&nn.audioKey){const b=await get('audio',o.audioKey);if(b)blobs.set(nn.id,[o.audioKey,b])}if(o.picKey&&nn.picKey){const b=await get('audio',o.picKey);if(b)pblobs.set(nn.id,[o.picKey,b])}}
+  let rev=[];try{const db=await openDB();rev=await new Promise((res,rej)=>{const out=[];const r=db.transaction('revlog').objectStore('revlog').openCursor();r.onsuccess=e=>{const c=e.target.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};r.onerror=()=>rej(r.error)})}catch(e){}
+  await write(['decks','notes','cards','audio','revlog'],t=>{
+    const N=t.objectStore('notes'),C=t.objectStore('cards'),A=t.objectStore('audio'),R=t.objectStore('revlog');
+    for(const [o,nn] of moves){
+      N.delete(o.id);N.put(nn);
+      S.allCards.filter(c=>c.noteId===o.id).forEach(c=>{const nc={...c,id:nn.id+':'+c.type,noteId:nn.id};cardMap.set(c.id,nc.id);C.delete(c.id);C.put(nc)});
+      const bb=blobs.get(nn.id);if(bb){A.delete(bb[0]);A.put(bb[1],nn.audioKey)}
+      const pb=pblobs.get(nn.id);if(pb){A.delete(pb[0]);A.put(pb[1],nn.picKey)}
+    }
+    rev.forEach(([k,v])=>{const nc=cardMap.get(v.card);if(nc){R.delete(k);R.put({...v,card:nc},v.t+'|'+nc)}});
+    if(extra)extra(t);
+  })}
 function combinePage(){
   const d=S.decks.find(x=>x.id===deckId);if(!d){view='home';return home()}
   const others=sortedDecks().filter(x=>x.id!==d.id);
@@ -2396,20 +2433,9 @@ async function doCombine(){
   let next=Math.max(0,...deckNotes(tgt.id).map(n=>Number(n.num)||n.order||0));
   const moves=[];// [oldNote,newNote]
   for(const sid of [...combineSel]){for(const n of deckNotes(sid)){next++;const nid=tgt.id+'#'+next;moves.push([n,{...n,id:nid,deckId:tgt.id,num:String(next),order:next,audioKey:n.audioKey?nid:null,...(n.picKey?{picKey:nid+'|pic'}:{})}])}}
-  const cardMap=new Map();
   status={msg:'Combining…'};render();
   try{
-    const blobs=new Map(),pblobs=new Map();for(const [o,nn] of moves){if(o.audioKey){const b=await get('audio',o.audioKey);if(b)blobs.set(nn.id,[o.audioKey,b])}if(o.picKey){const b=await get('audio',o.picKey);if(b)pblobs.set(nn.id,[o.picKey,b])}}
-    let rev=[];try{const db=await openDB();rev=await new Promise((res,rej)=>{const out=[];const r=db.transaction('revlog').objectStore('revlog').openCursor();r.onsuccess=e=>{const c=e.target.result;if(c){out.push([c.key,c.value]);c.continue()}else res(out)};r.onerror=()=>rej(r.error)})}catch(e){}
-    await write(['decks','notes','cards','audio','revlog'],t=>{
-      const N=t.objectStore('notes'),C=t.objectStore('cards'),A=t.objectStore('audio'),R=t.objectStore('revlog'),D=t.objectStore('decks');
-      for(const [o,nn] of moves){
-        N.delete(o.id);N.put(nn);
-        S.allCards.filter(c=>c.noteId===o.id).forEach(c=>{const nc={...c,id:nn.id+':'+c.type,noteId:nn.id};cardMap.set(c.id,nc.id);C.delete(c.id);C.put(nc)});
-        const bb=blobs.get(nn.id);if(bb){A.delete(bb[0]);A.put(bb[1],nn.id)}
-        const pb=pblobs.get(nn.id);if(pb){A.delete(pb[0]);A.put(pb[1],nn.picKey)}
-      }
-      rev.forEach(([k,v])=>{const nc=cardMap.get(v.card);if(nc){R.delete(k);R.put({...v,card:nc},v.t+'|'+nc)}});
+    await rekeyNotes(moves,t=>{const D=t.objectStore('decks');
       combineSel.forEach(id=>D.delete(id));
       const allSilent=!!tgt.noAudio&&[...combineSel].every(id=>(S.decks.find(x=>x.id===id)||{}).noAudio);
       const rec={...tgt,name,renamed:name!==tgt.name?true:!!tgt.renamed};if(allSilent)rec.noAudio=true;else delete rec.noAudio;D.put(rec);
@@ -3159,6 +3185,8 @@ app.addEventListener('click',e=>{
   else if(a==='selRem')selApply(selAsk,id,false);
   else if(a==='selHide')selHide();
   else if(a==='selDelGo')selDelete();
+  else if(a==='selMoveGo')selMove(id);
+  else if(a==='selDelEmpty'){if(!deckNotes(deckId).length){sel=null;selAsk='';selMsg='';undoBuf=null;deleteDeck(deckId)}}
   else if(a==='findCat'){const k=el.dataset.k||'';if(k[0]==='p')findTop=k;else findCat=k;render();window.scrollTo(0,0)}
   else if(a==='findClearTop'){findTop='';render();window.scrollTo(0,0)}
   else if(a==='findClearCat'){findCat='';render();window.scrollTo(0,0)}
