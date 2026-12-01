@@ -223,7 +223,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .mean{font-size:26px;font-weight:700;margin:0;line-height:1.3}
 .addbtn{width:100%;font-size:19px;padding:14px;margin:6px 0 8px;border:2px dashed var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
 .ibxline{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 10px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
-.addh{margin:4px 0 10px}.addlbl{display:block;font-weight:700;margin:12px 0 4px;font-size:16px}
+.addh{margin:4px 0 10px}.addmore{display:flex;gap:22px;margin:10px 0 0}.ibxex{font-family:var(--f-ar);font-size:17px;line-height:1.4;margin-top:4px}.addlbl{display:block;font-weight:700;margin:12px 0 4px;font-size:16px}
 .addbox{width:100%;box-sizing:border-box;font:inherit;font-size:19px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink)}
 .addbox:focus{border-color:var(--accent);outline:none}.addar{font-family:var(--f-ar);font-size:24px}
 .addok{color:var(--grow);font-weight:700;margin:0 0 4px}
@@ -530,7 +530,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=79;
+const INSTR=14, APP_VERSION=80;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -2678,10 +2678,10 @@ function recHtml(keep){
   return `<button class="recbtn" data-act="recGo">🎤 Record</button>${rec.err?`<p class="fine" style="color:var(--again)">${esc(rec.err)}</p>`:''}`}
 function recPaint(){const b=document.getElementById('rec-box');if(b)b.innerHTML=recHtml(b.dataset.keep||'')}
 /* --- capture screen --- */
-let addFrom='home', ibxSkips=0, addEdit=null, addAdded=[], addDel=null, addNoteOpen=false, addMsg='';
-function addOpen(){addFrom=view==='inbox'?'inbox':'home';recReset();addEdit=null;addAdded=[];addDel=null;addNoteOpen=false;addMsg='';go('add');setTimeout(()=>{const w=document.getElementById('ad-w');if(w)w.focus()},80)}
+let addFrom='home', ibxSkips=0, addEdit=null, addAdded=[], addDel=null, addNoteOpen=false, addExOpen=false, addMsg='';
+function addOpen(){addFrom=view==='inbox'?'inbox':'home';recReset();addEdit=null;addAdded=[];addDel=null;addNoteOpen=false;addExOpen=false;addMsg='';go('add');setTimeout(()=>{const w=document.getElementById('ad-w');if(w)w.focus()},80)}
 function addPage(){
-  const it=addEdit?S.inbox.find(x=>x.id===addEdit):null,showNote=addNoteOpen||!!(it&&it.note);
+  const it=addEdit?S.inbox.find(x=>x.id===addEdit):null,showNote=addNoteOpen||!!(it&&it.note),showEx=addExOpen||!!(it&&(it.example||it.example_en));
   const rows=addAdded.map(id=>S.inbox.find(x=>x.id===id)).filter(Boolean);
   return `<div class="page addpage"><div class="top" style="display:flex"><button class="ghost" data-act="addDone">‹ ${addEdit?'Back':'Done'}</button></div>
     <h1 class="addh">${addEdit?'✏️ Fix this phrase':'➕ Add a phrase'}</h1>
@@ -2690,25 +2690,28 @@ function addPage(){
     <textarea id="ad-w" class="addbox addar" dir="auto" rows="2" autocomplete="off" autocorrect="off" spellcheck="false">${esc(it?it.word:'')}</textarea>
     <label class="addlbl" for="ad-e"><span aria-hidden="true">🇬🇧</span> English</label>
     <textarea id="ad-e" class="addbox" rows="2" placeholder="Tip: tap the 🎤 on the keyboard to say it">${esc(it?it.meaning:'')}</textarea>
-    ${showNote?`<label class="addlbl" for="ad-n">📝 Note</label><textarea id="ad-n" class="addbox" rows="2" placeholder="When people say it, what it really means">${esc(it&&it.note||'')}</textarea>`:`<button class="linkbtn" data-act="addNote">+ Note</button>`}
+    ${showEx?`<label class="addlbl" for="ad-x"><span aria-hidden="true">🇲🇦</span> Example sentence</label><textarea id="ad-x" class="addbox addar" dir="auto" rows="2" autocomplete="off" autocorrect="off" spellcheck="false">${esc(it&&it.example||'')}</textarea>
+    <label class="addlbl" for="ad-xe"><span aria-hidden="true">🇬🇧</span> Example sentence in English</label><textarea id="ad-xe" class="addbox" rows="2">${esc(it&&it.example_en||'')}</textarea>`:''}
+    ${showNote?`<label class="addlbl" for="ad-n">📝 Note</label><textarea id="ad-n" class="addbox" rows="2" placeholder="When people say it, what it really means">${esc(it&&it.note||'')}</textarea>`:''}
+    ${showEx&&showNote?'':`<p class="addmore">${showEx?'':`<button class="linkbtn" data-act="addEx">+ Example sentence</button>`}${showNote?'':`<button class="linkbtn" data-act="addNote">+ Note</button>`}</p>`}
     <div id="rec-box" class="recbox">${recHtml('')}</div>
     <button class="btn primary focus" data-act="addSave">${addEdit?'✓ Save changes':'✓ Save'}</button>
     ${!addEdit&&rows.length?`<p class="subhead">Just added · ${rows.length}</p><div class="sec">${rows.map(x=>`<div class="ibxrow"><button class="ibxtxt" data-act="addFix" data-id="${x.id}"><span class="ibxw" dir="auto">${esc(x.word)}</span><span class="fine">${esc(x.meaning)}</span></button><span class="ibxst" aria-label="${x.audio?'Has audio':'Needs audio'}">${x.audio?'🔊':'🎤'}</span><button class="btn small" data-act="addDel" data-id="${x.id}">${addDel===x.id?'Delete?':'✕'}</button></div>`).join('')}</div>`:''}
     ${addEdit?`<button class="linkbtn danger" data-act="addDelThis" style="margin-top:14px">${addDel===addEdit?'Delete this phrase? Tap again':'🗑 Delete this phrase'}</button>`:`<p class="fine">Saved phrases wait in your 📥 Inbox until you move them to a deck.</p>`}</div>`}
 async function addSave(){
   const v=id=>((document.getElementById(id)||{}).value||'').trim();
-  const word=v('ad-w'),meaning=v('ad-e'),note=v('ad-n');
-  if(!word||!meaning){addMsg='';status={err:true,msg:!word?'Add the Darija first.':'Add the English too.'};const p=document.querySelector('.addpage');if(p){const old=p.querySelector('.status');if(old)old.remove();p.querySelector('.addh').insertAdjacentHTML('afterend',statusBox())}status=null;return}
+  const word=v('ad-w'),meaning=v('ad-e'),note=v('ad-n'),example=v('ad-x'),example_en=v('ad-xe');
+  if(!word||!meaning||(example&&!example_en)||(!example&&example_en)){addMsg='';status={err:true,msg:!word?'Add the Darija first.':!meaning?'Add the English too.':example?'Add the English for the example sentence.':'Add the example sentence too, or clear its English.'};const p=document.querySelector('.addpage');if(p){const old=p.querySelector('.status');if(old)old.remove();p.querySelector('.addh').insertAdjacentHTML('afterend',statusBox())}status=null;return}
   if(rec.on)return;
   let it=addEdit?S.inbox.find(x=>x.id===addEdit):null;
   if(!it){it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now(),audio:false};S.inbox.push(it)}
-  Object.assign(it,{word,meaning});if(note)it.note=note;else delete it.note;
+  Object.assign(it,{word,meaning});if(note)it.note=note;else delete it.note;if(example){it.example=example;it.example_en=example_en}else{delete it.example;delete it.example_en}
   if(rec.blob){try{await write(['audio'],t=>t.objectStore('audio').put(rec.blob,ibxKey(it.id)));it.audio=true}catch(e){}}
   await saveInbox();
-  if(addEdit){addEdit=null;recReset();addNoteOpen=false;if(addFrom==='inbox'){addMsg='';view='inbox';status={msg:'✓ Fixed'};render();window.scrollTo(0,0);return}addMsg='✓ Fixed';render();return}
-  useCount('added');addAdded.unshift(it.id);recReset();addNoteOpen=false;addMsg='✓ Saved to Inbox. Next one?';render();
+  if(addEdit){addEdit=null;recReset();addNoteOpen=false;addExOpen=false;if(addFrom==='inbox'){addMsg='';view='inbox';status={msg:'✓ Fixed'};render();window.scrollTo(0,0);return}addMsg='✓ Fixed';render();return}
+  useCount('added');addAdded.unshift(it.id);recReset();addNoteOpen=false;addExOpen=false;addMsg='✓ Saved to Inbox. Next one?';render();
   const w=document.getElementById('ad-w');if(w)w.focus()}
-async function addFix(id){const it=S.inbox.find(x=>x.id===id);if(!it)return;recReset();addEdit=id;addMsg='';addNoteOpen=false;
+async function addFix(id){const it=S.inbox.find(x=>x.id===id);if(!it)return;recReset();addEdit=id;addMsg='';addNoteOpen=false;addExOpen=false;
   if(it.audio){try{const b=await get('audio',ibxKey(id));if(b)recSet(b)}catch(e){}}
   render();window.scrollTo(0,0)}
 async function ibxDelete(id){S.inbox=S.inbox.filter(x=>x.id!==id);addAdded=addAdded.filter(x=>x!==id);try{await write(['audio'],t=>t.objectStore('audio').delete(ibxKey(id)))}catch(e){}await saveInbox()}
@@ -2722,7 +2725,7 @@ function inboxPage(){
     <button class="btn" data-act="addOpen">➕ Add a phrase</button>`;
   if(!all.length)return h+`<p class="fine" style="margin-top:14px">Nothing waiting.</p></div>`;
   if(need)h+=`<button class="btn primary" data-act="ibxRec">🎤 Record missing audio · ${need}</button><button class="linkbtn" data-act="ibxAsk">📤 Ask a friend to record them</button>`;
-  h+=`<p class="subhead">${plural(all.length,'phrase')}${need?` · ${need} need audio`:''}</p><div class="sec">`+all.map(x=>`<div class="ibxrow"><input type="checkbox" data-ibx="${x.id}" ${ibxSel.has(x.id)?'checked':''} aria-label="Select"><button class="ibxtxt" data-act="ibxFix" data-id="${x.id}"><span class="ibxw" dir="auto">${esc(x.word)}</span><span class="fine">${esc(x.meaning)}${x.note?` · 📝 ${esc(x.note)}`:''}</span></button>${x.audio?`<button class="btn small" data-act="ibxPlay" data-id="${x.id}" aria-label="Play">▶</button>`:`<span class="ibxst" aria-label="Needs audio">🎤</span>`}</div>`).join('')+`</div>`;
+  h+=`<p class="subhead">${plural(all.length,'phrase')}${need?` · ${need} need audio`:''}</p><div class="sec">`+all.map(x=>`<div class="ibxrow"><input type="checkbox" data-ibx="${x.id}" ${ibxSel.has(x.id)?'checked':''} aria-label="Select"><button class="ibxtxt" data-act="ibxFix" data-id="${x.id}"><span class="ibxw" dir="auto">${esc(x.word)}</span><span class="fine">${esc(x.meaning)}${x.note?` · 📝 ${esc(x.note)}`:''}</span>${x.example?`<span class="ibxex" dir="auto">${esc(x.example)}</span><span class="fine">${esc(x.example_en||'')}</span>`:''}</button>${x.audio?`<button class="btn small" data-act="ibxPlay" data-id="${x.id}" aria-label="Play">▶</button>`:`<span class="ibxst" aria-label="Needs audio">🎤</span>`}</div>`).join('')+`</div>`;
   const n=ibxSel.size;
   h+=`<div class="ibxmove"><button class="linkbtn" data-act="ibxAll">${n===all.length?'Clear':'Select all'}</button>
     <label class="fine" for="ibx-deck">Move ${n?plural(n,'phrase'):'selected'} to</label>
@@ -2744,7 +2747,7 @@ async function ibxMove(){
   for(const x of sel){max++;const id=deck.id+'#'+max;
     let b=null;if(x.audio){try{b=await get('audio',ibxKey(x.id))}catch(e){}}
     const tg=autoTags({word:x.word,meaning:x.meaning});if(!tg.includes('tools')&&isTool(x.meaning))tg.push('tools');
-    notes.push({id,src:'add',deckId:deck.id,order:max,num:String(max),word:x.word,meaning:x.meaning,...(x.note?{note:x.note}:{}),example:'',example_en:'',tag:tg[0]||'',tags:tg,topics:autoTopics({meaning:x.meaning}),audioKey:b?id:null,edited:true});
+    notes.push({id,src:'add',deckId:deck.id,order:max,num:String(max),word:x.word,meaning:x.meaning,...(x.note?{note:x.note}:{}),example:x.example||'',example_en:x.example_en||'',tag:tg[0]||'',tags:tg,topics:autoTopics({meaning:x.meaning}),audioKey:b?id:null,edited:true});
     if(b)blobs.push([id,b,x.id]);
     (b?TYPES:['recognition','production']).forEach(t=>cards.push({id:id+':'+t,noteId:id,type:t,state:'new',interval:0,ease:2.5,due:0,reps:0,lapses:0}))}
   const drec={...deck};if(blobs.length)delete drec.noAudio;
@@ -2761,7 +2764,7 @@ function ibxRecPage(){
   let h=`<div class="page"><div class="top" style="display:flex"><button class="ghost" data-act="ibxRecEnd">‹ Inbox</button></div>`;
   if(!x)return h+`<section class="sec" style="text-align:center;padding:24px"><p style="font-size:40px;margin:0">✓</p><h2>${ibxDone?`${plural(ibxDone,'recording')} saved`:'Nothing left to record'}</h2><button class="btn primary" data-act="ibxRecEnd">Back to Inbox</button></section></div>`;
   return h+`<p class="fine" style="text-align:center">${ibxDone+1} of ${ibxDone+ibxQ.length}</p>
-    <section class="sec recq"><div class="recw" dir="auto">${esc(x.word)}</div><p class="mean">${esc(x.meaning)}</p>${x.note?`<p class="fine">📝 ${esc(x.note)}</p>`:''}</section>
+    <section class="sec recq"><div class="recw" dir="auto">${esc(x.word)}</div><p class="mean">${esc(x.meaning)}</p>${x.example?`<div class="ibxex" dir="auto">${esc(x.example)}</div><p class="fine">${esc(x.example_en||'')}</p><p class="fine">Say the phrase, then the example sentence.</p>`:''}${x.note?`<p class="fine">📝 ${esc(x.note)}</p>`:''}</section>
     <div id="rec-box" class="recbox big" data-keep="ibxKeep">${recHtml('ibxKeep')}</div>
     <button class="linkbtn" data-act="ibxSkip">Skip this one</button></div>`}
 async function ibxKeep(){const id=ibxQ[0],x=S.inbox.find(y=>y.id===id);if(!x||!rec.blob)return;
@@ -2780,7 +2783,7 @@ function ibxAskPage(){
     ${ask?`<label class="btn" for="ask-file">📥 Add their voice notes</label><input type="file" id="ask-file" accept=".zip,application/zip" hidden><p class="fine">Matches the ${plural(ask.ids.length,'phrase')} you sent on ${new Date(ask.at).toLocaleDateString()}.</p>`:`<p class="fine">Send your phrases first.</p>`}</div></div>`;
   return h}
 function askSend(){const need=ibxNeed().sort((a,b)=>a.at-b.at);if(!need.length)return;
-  const txt='Could you record a voice note for each of these, in this order? One voice note per phrase. Thank you!\n\n'+need.map((x,i)=>`${i+1}. ${x.word} (${x.meaning})`).join('\n');
+  const txt='Could you record a voice note for each of these, in this order? One voice note per number. If there is an example sentence, say the phrase and then the sentence in the same voice note. Thank you!\n\n'+need.map((x,i)=>`${i+1}. ${x.word} (${x.meaning})${x.example?`\n   Example sentence: ${x.example} (${x.example_en||''})`:''}`).join('\n');
   S.settings.ask={at:Date.now(),ids:need.map(x=>x.id)};saveMeta();
   if(navigator.share)navigator.share({text:txt}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
   render()}
@@ -3077,7 +3080,7 @@ app.addEventListener('click',e=>{
   else if(a==='deckMsa'){const d=S.decks.find(x=>x.id===el.dataset.id);if(d){const r={...d,msa:!d.msa};write(['decks'],t=>t.objectStore('decks').put(r)).then(load).then(render)}}
   else if(a==='addOpen')addOpen();
   else if(a==='addDone'){if(addEdit){addEdit=null;recReset();addMsg='';render()}else{recReset();go(S.inbox.length&&view==='add'&&addFrom==='inbox'?'inbox':'home')}}
-  else if(a==='addNote'){addNoteOpen=true;const v=id=>((document.getElementById(id)||{}).value||'');const w=v('ad-w'),e=v('ad-e');render();document.getElementById('ad-w').value=w;document.getElementById('ad-e').value=e;const n=document.getElementById('ad-n');if(n)n.focus()}
+  else if(a==='addNote'||a==='addEx'){if(a==='addNote')addNoteOpen=true;else addExOpen=true;const ids=['ad-w','ad-e','ad-x','ad-xe','ad-n'],keep={};ids.forEach(i=>{const f=document.getElementById(i);if(f)keep[i]=f.value});render();ids.forEach(i=>{const f=document.getElementById(i);if(f&&i in keep)f.value=keep[i]});const f=document.getElementById(a==='addNote'?'ad-n':'ad-x');if(f)f.focus()}
   else if(a==='addSave')addSave();
   else if(a==='addFix')addFix(el.dataset.id);
   else if(a==='addDel'){const id=el.dataset.id;if(addDel===id){addDel=null;ibxDelete(id).then(()=>{addMsg='Deleted.';render()})}else{addDel=id;const v=x=>((document.getElementById(x)||{}).value||'');const w=v('ad-w'),e=v('ad-e');render();const W=document.getElementById('ad-w');if(W)W.value=w;const E=document.getElementById('ad-e');if(E)E.value=e}}
