@@ -190,7 +190,7 @@ h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .tprev{max-height:260px;overflow:auto;font-size:14px;display:flex;flex-direction:column;gap:4px}
 .rpgrp{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:10px}
 .rprow{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.rprow:first-child{border-top:none}
-.findrow{cursor:pointer}.findchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.findchips .chip{text-transform:none;letter-spacing:normal;font-weight:500;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font:inherit;font-size:15px;color:var(--ink)}.findchips .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}.findrow.dim{opacity:.55}.findbig{font-family:var(--f-ar);font-size:34px;line-height:1.4}
+.findrow{cursor:pointer}.findchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.findchips .chip{text-transform:none;letter-spacing:normal;font-weight:500;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font:inherit;font-size:15px;color:var(--ink)}.findchips .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}.findrow.dim{opacity:.55}.findh{font-size:15px;margin:14px 0 8px;color:var(--muted)}.topicgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.topictile{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer;min-height:52px}.topictile .em{font-size:22px}.topictile .tt{line-height:1.2}.topictile .n{font-size:13px;color:var(--muted);font-weight:500}.quick2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 8px}.quick2 .addbtn{margin:0;font-size:17px;padding:14px 8px}.findbig{font-family:var(--f-ar);font-size:34px;line-height:1.4}
 .rptxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.rptxt .ar{font-family:var(--f-ar);font-size:20px}
 .cnt{font-size:13px;font-weight:600;color:var(--muted);margin-left:6px}
 .slist{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -530,7 +530,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=81;
+const INSTR=14, APP_VERSION=82;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -1676,7 +1676,7 @@ function statusBox(){return status?`<div class="status${status.err?' err':''}" r
 function home(){
   const c=counts(), words=S.notes.size, total=c.due+c.newToday;
   const kid=isKid(), multi=PROFILES.length>1;
-  let h=`<header class="top"><div class="mark"><span class="ar" lang="ar">كلمة</span><span class="lat">Kelma</span></div><div style="display:flex;gap:4px;align-items:center">${multi?`<button class="who-chip" data-act="who" aria-label="Switch profile">${esc(curProfile().name)} ⇄</button>`:''}${S.notes.size?`<button class="ghost" data-act="findHome" aria-label="Search words">🔍</button>`:''}<button class="ghost helpq" data-act="help" aria-label="Help">❓</button><button class="ghost" data-act="settings" aria-label="Settings">⚙️</button></div></header>`;
+  let h=`<header class="top"><div class="mark"><span class="ar" lang="ar">كلمة</span><span class="lat">Kelma</span></div><div style="display:flex;gap:4px;align-items:center">${multi?`<button class="who-chip" data-act="who" aria-label="Switch profile">${esc(curProfile().name)} ⇄</button>`:''}${S.notes.size?``:''}<button class="ghost helpq" data-act="help" aria-label="Help">❓</button><button class="ghost" data-act="settings" aria-label="Settings">⚙️</button></div></header>`;
   if(!S.ok)h+=`<div class="status err">This view can’t store cards. Open this page in Safari or the Claude app instead.</div>`;
   const su=!setupComplete();
   if(su&&!STANDALONE)return statusBox()+safariWelcome();
@@ -1698,7 +1698,7 @@ function home(){
     return h;
   }
   if(!su)h+=alertBanner();
-  h+=`<button class="btn addbtn" data-act="addOpen">➕ Add a phrase</button>`+(S.inbox.length?`<button class="ibxline" data-act="inbox"><span>📥 Inbox · ${S.inbox.length}${ibxNeed().length?` · 🎤 ${ibxNeed().length} need audio`:''}</span><span aria-hidden="true">›</span></button>`:'');
+  h+=`<div class="quick2"><button class="btn addbtn" data-act="addOpen">➕ Add a phrase</button><button class="btn addbtn findbtn" data-act="findHome">🔍 Find a phrase</button></div>`+(S.inbox.length?`<button class="ibxline" data-act="inbox"><span>📥 Inbox · ${S.inbox.length}${ibxNeed().length?` · 🎤 ${ibxNeed().length} need audio`:''}</span><span aria-hidden="true">›</span></button>`:'');
   h+=progressPanel();
   if(kid){const more=c.due>0||c.ready>0;
     h+=`<section class="today" aria-label="Today">
@@ -1873,7 +1873,16 @@ let delHiddenAsk=false;
 /* ---------- Search words (v60) ----------
    Finds English, Darija (every form) and example sentences. Arabic is compared without vowel marks and with
    the letters people type different ways treated as one. Practicing a found word is extra practice. */
-let findQ='',findKey=null,findSt='';
+let findQ='',findKey=null,findSt='',findCat='',findTop='';
+/* Search filters: types and topics the app has already worked out for each card. findCat is 't:<type>', findTop is 'p:<topic>'; they combine. */
+const FIND_TYPES=[['question','Questions'],['phrase','Phrases'],['verb','Verbs'],['noun','Nouns'],['adjective','Adjectives'],['connector','Connectors'],['tools','Power tools'],['proverb','Proverbs'],['verse','Verses'],['spiritual','Spiritual'],['instruction','Instructions']];
+const catHas=(ns,c)=>{const [k,v]=c.split(':');return ns.some(n=>!n.hidden&&(k==='t'?tagsOf(n):topicsOf(n)).includes(v))};
+function findCounts(){const g=[...findGroups().values()],out=new Map();
+  for(const [t] of FIND_TYPES)out.set('t:'+t,g.filter(ns=>catHas(ns,'t:'+t)).length);
+  for(const t of Object.keys(TOPICS))out.set('p:'+t,g.filter(ns=>catHas(ns,'p:'+t)).length);
+  return out}
+const findKeep=ns=>(!findSt||groupStage(ns)===findSt)&&(!findCat||catHas(ns,findCat))&&(!findTop||catHas(ns,findTop));
+const catLabel=c=>{const [k,v]=c.split(':');if(k==='t'){const t=FIND_TYPES.find(x=>x[0]===v);return TAGS[v]?TAGS[v][0]+' '+(t?t[1]:TAGS[v][1]):''}return TOPICS[v]?TOPICS[v][0]+' '+TOPICS[v][1]:''};
 const FSTAGE={started:1,growing:1,well:1,fresh:1};
 function groupStage(ns){const by=cardsByNote(),rank={well:3,growing:2,started:1};let top='',live=0;for(const n of ns){if(n.hidden)continue;live++;const st=stageOf(by.get(n.id)||[]);if((rank[st]||0)>(rank[top]||0))top=st}return live?(top||'fresh'):''}
 const normFind=t=>String(t||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'')
@@ -1883,12 +1892,12 @@ function findGroups(){const by=new Map();
   for(const n of S.notes.values()){const k=normFind(n.word);if(!k)continue;if(!by.has(k))by.set(k,[]);by.get(k).push(n)}
   return by}
 function findMatch(q){
-  const terms=normFind(q).split(' ').filter(Boolean);if(!terms.length&&!findSt)return [];
-  if(!terms.length){const out=[];for(const [k,ns] of findGroups())if(groupStage(ns)===findSt)out.push([0,k,ns]);
+  const terms=normFind(q).split(' ').filter(Boolean);if(!terms.length&&!findSt&&!findCat&&!findTop)return [];
+  if(!terms.length){const out=[];for(const [k,ns] of findGroups())if(findKeep(ns))out.push([0,k,ns]);
     const en=x=>String((x[2].find(n=>!n.hidden)||x[2][0]).meaning||'').toLowerCase();return out.sort((a,b)=>en(a).localeCompare(en(b)))}
   const out=[];
   for(const [k,ns] of findGroups()){
-    if(findSt&&groupStage(ns)!==findSt)continue;
+    if(!findKeep(ns))continue;
     let best=9;
     for(const n of ns){const w=normFind(n.word+' '+(n.latin||'')),m=normFind(n.meaning),ex=normFind((n.example||'')+' '+(n.example_en||'')),all=w+' '+m+' '+ex;
       if(!terms.every(t=>all.includes(t)))continue;
@@ -1896,7 +1905,7 @@ function findMatch(q){
       const sc=wf.includes(q1)||m===q1?0:(' '+w).includes(' '+q1)||(' '+m).includes(' '+q1)?1:w.includes(q1)||m.includes(q1)?2:3;
       if(sc<best)best=sc}
     if(best<9)out.push([best,k,ns])}
-  return out.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])).slice(0,findSt?100000:60)}
+  return out.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])).slice(0,findSt||findCat||findTop?100000:60)}
 function findStage(ns){const by=cardsByNote(),ST=isKid()?KSTAGES:STAGES,rank={well:3,growing:2,started:1};let top='';
   for(const n of ns){const st=stageOf(by.get(n.id)||[]);if((rank[st]||0)>(rank[top]||0))top=st}
   return top?ST[top][0]+' '+ST[top][1]:'not started yet'}
@@ -1905,17 +1914,26 @@ function findStageHead(r){if(!findSt)return '';const ST=stageSet(),lab=findSt===
   const ids=r.flatMap(([,,ns])=>ns.filter(n=>!n.hidden).map(n=>n.id));
   return `<p class="stage-tip" role="status">${lab[0]} <b>${cap1(lab[1])}: ${plural(r.length,'word')}${normFind(findQ)?' matching':''}.</b> ${lab[2]}</p>${ids.length?`<button class="btn primary focus" data-act="findPracticeAll">🎯 Practice these ${plural(r.length,'word')}</button><p class="fine" style="text-align:center">Extra practice. It doesn’t change when the words come back.</p>`:''}`}
 function findResults(){
-  if(!normFind(findQ)&&!findSt)return `<p class="fine">Type a word in English or Darija, or tap a stage.</p>`;
-  const r=findMatch(findQ);if(!r.length)return findSt?`<p class="fine" style="margin-top:14px">No words here yet.</p>`:`<p class="fine" style="margin-top:14px">Not in your decks yet.</p>`;
+  if(!normFind(findQ)&&!findSt&&!findCat&&!findTop)return findGrid();
+  const r=findMatch(findQ);if(!r.length)return findSt||findCat||findTop?`<p class="fine" style="margin-top:14px">No words here yet.</p>`:`<p class="fine" style="margin-top:14px">Not in your decks yet.</p>`;
   return findStageHead(r)+`<section class="rpgrp">${r.map(([,k,ns])=>{const n=ns.find(x=>!x.hidden)||ns[0],hid=ns.every(x=>x.hidden),au=ns.find(x=>x.audioKey&&!x.hidden)||ns.find(x=>x.audioKey);
     const decks=[...new Set(ns.map(x=>deckName(x.deckId)).filter(Boolean))].join(' · ');
     const pu=picUrl(ns.find(x=>picUrl(x))||n);
     return `<div class="rprow findrow${hid?' dim':''}" data-act="findOpen" data-id="${esc(k)}">${pu?`<img class="thumb" src="${pu}" alt="">`:''}<div class="rptxt"><span class="ar" lang="ar" dir="auto">${esc(n.word)}</span>${n.latin?`<span class="latin">${esc(n.latin)}</span>`:''}<span>${esc(n.meaning)}</span><span class="fine">${hid?'🙈 hidden · ':findStage(ns)+' · '}${esc(decks)}</span></div>${au?`<button class="btn small" data-act="playNote" data-id="${esc(au.id)}" aria-label="Play">▶</button>`:''}<span class="go" aria-hidden="true">›</span></div>`}).join('')}</section>`}
+function findGrid(){const cnt=findCounts(),ts=Object.keys(TOPICS).filter(t=>cnt.get('p:'+t));
+  if(!ts.length)return `<p class="fine">Type a word in English or Darija.</p>`;
+  return `<h2 class="findh">Browse by topic</h2><div class="topicgrid">${ts.map(t=>`<button class="topictile" data-act="findCat" data-k="p:${t}"><span class="em" aria-hidden="true">${TOPICS[t][0]}</span><span class="tt">${esc(TOPICS[t][1])}</span><span class="n">${cnt.get('p:'+t)}</span></button>`).join('')}</div>`}
+function findChips(){const cnt=findCounts(),ST=stageSet(),on=[];
+  if(findSt)on.push(['findClearSt',(findSt==='fresh'?'⚪ Not started':ST[findSt][0]+' '+cap1(ST[findSt][1]))]);
+  if(findTop)on.push(['findClearTop',catLabel(findTop)]);
+  const ty=FIND_TYPES.filter(([t])=>cnt.get('t:'+t)||findCat==='t:'+t).slice(0,7);
+  return on.map(([a,l])=>`<button class="chip on" data-act="${a}" aria-label="Clear ${esc(l)}">${esc(l)} ✕</button>`).join('')+
+    ty.map(([t,l])=>{const k='t:'+t,o=findCat===k;return `<button class="chip${o?' on':''}" data-act="${o?'findClearCat':'findCat'}" data-k="${k}" aria-pressed="${o}">${TAGS[t][0]} ${l}${o?' ✕':''}</button>`}).join('')}
 function findPage(){
   return `<div class="page"><div class="top" style="display:flex"><button class="ghost" data-act="home">‹ Home</button></div>
-    <div class="dhead"><span class="ic" aria-hidden="true">🔍</span><div><h1>Search words</h1><p>${plural(S.notes.size,'word')} in your decks</p></div></div>${statusBox()}
+    <div class="dhead"><span class="ic" aria-hidden="true">🔍</span><div><h1>Find a phrase</h1><p>${plural(S.notes.size,'word')} in your decks</p></div></div>${statusBox()}
     <input class="search" id="find-q" type="search" placeholder="English or Darija" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(findQ)}">
-    <div class="chips findchips" role="group" aria-label="Show words by stage">${[['','All'],['started',stageSet().started[0]+' '+cap1(stageSet().started[1])],['growing',stageSet().growing[0]+' '+cap1(stageSet().growing[1])],['well',stageSet().well[0]+' '+cap1(stageSet().well[1])],['fresh','Not started']].map(([k,l])=>`<button class="chip${findSt===k?' on':''}" data-act="findSt" data-k="${k}" aria-pressed="${findSt===k}">${l}</button>`).join('')}</div>
+    <div class="chips findchips" role="group" aria-label="Filter words">${findChips()}</div>
     <div id="find-res">${findResults()}</div></div>`}
 const cap1=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function findCardPage(){
@@ -3141,11 +3159,14 @@ app.addEventListener('click',e=>{
   else if(a==='selRem')selApply(selAsk,id,false);
   else if(a==='selHide')selHide();
   else if(a==='selDelGo')selDelete();
-  else if(a==='findSt'){findSt=el.dataset.k||'';const y=window.scrollY;render();window.scrollTo(0,y)}
+  else if(a==='findCat'){const k=el.dataset.k||'';if(k[0]==='p')findTop=k;else findCat=k;render();window.scrollTo(0,0)}
+  else if(a==='findClearTop'){findTop='';render();window.scrollTo(0,0)}
+  else if(a==='findClearCat'){findCat='';render();window.scrollTo(0,0)}
+  else if(a==='findClearSt'){findSt='';render();window.scrollTo(0,0)}
   else if(a==='findPracticeAll'){const r=findMatch(findQ);practiceNotes(r.flatMap(([,,ns])=>ns.filter(n=>!n.hidden).map(n=>n.id)))}
-  else if(a==='findHome'){useCount('search');findQ='';findSt='';go('find');const q=document.getElementById('find-q');if(q)q.focus()}
+  else if(a==='findHome'){useCount('search');findQ='';findSt='';findCat='';findTop='';go('find');const q=document.getElementById('find-q');if(q)q.focus()}
   else if(a==='restDay'){const k=el.dataset.k;if(S.settings.restPlan===k){delete S.settings.restPlan;toast('Rest day removed',1800)}else{S.settings.restPlan=k;toast(`🕊️ ${dayName(k)} is your rest day. Tap again to undo.`,2800)}saveMeta();render()}
-  else if(a==='findStage'){findQ='';findSt=el.dataset.k;go('find');window.scrollTo(0,0)}
+  else if(a==='findStage'){findQ='';findCat='';findTop='';findSt=el.dataset.k;go('find');window.scrollTo(0,0)}
   else if(a==='find'){go('find');const q=document.getElementById('find-q');if(q&&!findQ)q.focus()}
   else if(a==='findBack'){const n=S.notes.get(editId);if(n)findKey=normFind(n.word);editFrom='deck';go(findGroups().has(findKey)?'findcard':'find')}
   else if(a==='findOpen'){findKey=id;player.pause();go('findcard')}
