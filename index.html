@@ -531,7 +531,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=84;
+const INSTR=14, APP_VERSION=85;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -639,7 +639,7 @@ async function newDayCheck(){
 const saveMeta=()=>write(['meta'],t=>{const m=t.objectStore('meta');m.put(S.settings,'settings');m.put(S.newDone,'newDone')}).catch(()=>{});
 /* ---------- v68: pictures ----------
    A card can carry a picture of its meaning (stored with the audio, key <note id>|pic).
-   "Show meaning as": English (default, pictures never shown) · Picture (English hidden once the word is growing) · Picture + English. */
+   "Show meaning as": English (default, pictures never shown) · Picture (English hidden behind a tap) · Picture + English. */
 const PIC=new Map();
 const picMode=()=>(S.settings&&S.settings.meaning)||'en';
 const picsOn=()=>picMode()!=='en';
@@ -1751,7 +1751,7 @@ function settingsPage(){
     ${row('👤',esc(p.name),multi?`${PROFILES.length} people on this device`:'',`<button class="btn small" data-act="editProfile">Change</button>`)}
     ${row('✨','New words per day','',`<div class="stepper"><button class="btn small" data-act="newMinus" aria-label="Fewer">−</button><output>${S.settings.newPerDay}</output><button class="btn small" data-act="newPlus" aria-label="More">+</button></div>`)}
     ${row('🔤','I write Darija in',`<span class="seg">${[['ar','Arabic letters'],['lat','Latin letters'],['both','Both']].map(([k,l])=>`<button class="btn small${((S.settings.script||'ar')===k)?' primary':''}" data-act="script" data-v="${k}" aria-pressed="${(S.settings.script||'ar')===k}">${l}</button>`).join('')}</span>`,'')}
-    ${row('🖼️','Show meaning as',`<span class="seg">${[['en','English'],['pic','Picture'],['both','Picture + English']].map(([k,l])=>`<button class="btn small${picMode()===k?' primary':''}" data-act="meaningAs" data-v="${k}" aria-pressed="${picMode()===k}">${l}</button>`).join('')}</span><br>${picMode()==='pic'?'English shows with the picture while a word is new, then hides behind a tap.':picMode()==='both'?'Picture and English together on every card.':'Pictures stay hidden.'} Cards without a picture show English.`,'')}
+    ${row('🖼️','Show meaning as',`<span class="seg">${[['en','English'],['pic','Picture'],['both','Picture + English']].map(([k,l])=>`<button class="btn small${picMode()===k?' primary':''}" data-act="meaningAs" data-v="${k}" aria-pressed="${picMode()===k}">${l}</button>`).join('')}</span><br>${picMode()==='pic'?'English hides behind a tap on cards with a picture.':picMode()==='both'?'Picture and English together on every card.':'Pictures stay hidden.'} Cards without a picture show English.`,'')}
     ${SITE.statsUrl||SITE.public?row('📊','Weekly report',`${esc(statsNote)}${SITE.public?' This is part of using Kelma; it’s free.':''}<br><button class="linkbtn" data-act="statsShow">What’s sent</button>${statsPeek?`<pre class="fine" style="white-space:pre-wrap;margin:6px 0 0">${esc(S.settings.statsSent?JSON.stringify(S.settings.statsSent,null,1):'Nothing sent yet. The first report goes this week.')}</pre>`:''}`,SITE.public?'':`<button class="btn small${S.settings.stats===false?'':' primary'}" data-act="statsToggle" aria-pressed="${S.settings.stats!==false}">${S.settings.stats===false?'Off':'On'}</button>`):''}
     ${row('💾','Backup '+info('backup','Backup'),`Last: <b>${lb}</b> · once a week`,pend?`<button class="btn small primary" data-act="saveBackup">Save file</button>`:`<button class="btn small" data-act="backup">Back up</button>`)}
     ${usesClaude()?row('📋','Claude instructions '+info('instr','Claude instructions'),'Copy, then paste into your Claude project',`<button class="btn small" data-act="update">Copy</button>`):''}
@@ -2521,8 +2521,8 @@ function cardHtml(c,n,shown){
   const play=(big)=>url?`<button class="play${big?' big':''}" data-act="play" aria-label="Play audio">${PLAY}</button>`:silent?'':`<span class="noaudio">No audio</span>`;
   const word=`<p class="word" lang="ar" dir="auto">${esc(n.word)}</p>${n.latin?`<p class="latin">${esc(n.latin)}</p>`:''}`;
   const ex=n.example?`<p class="ex" lang="ar" dir="auto">${exHtml(n.example)}</p>`:'';
-  const pu=picUrl(n),st=pu&&picMode()==='pic'?stageOf(S.cards.filter(x=>x.noteId===n.id)):'';
-  const hideEn=!!pu&&picMode()==='pic'&&(st==='growing'||st==='well')&&!sess.enShown;
+  const pu=picUrl(n);
+  const hideEn=!!pu&&picMode()==='pic'&&!sess.enShown;
   const mean=(pu?`<img class="cardpic" src="${pu}" alt="">`:'')+(hideEn?`<button class="showen" data-act="showEn">Show English</button>`:`<p class="mean">${esc(n.meaning)}</p>`);
   const exen=(n.example_en&&!hideEn?`<p class="exen">${exHtml(n.example_en)}</p>`:'')+(n.note&&!hideEn?`<p class="cnote">📝 ${esc(n.note)}</p>`:'');
   const tg=tagsOf(n).length?`<span class="tagchips">${tagsOf(n).map(t=>`<span class="tagchip">${TAGS[t][0]} ${TAGS[t][1]}</span>`).join('')}</span>`:'';
