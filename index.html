@@ -358,6 +358,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .words{display:flex;flex-direction:column;border-top:1px solid var(--line)}
 .words div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line)}
 .words .ar{font-family:var(--f-ar);font-size:20px;direction:rtl}
+.wside{display:flex;flex-direction:column;align-items:flex-end;text-align:right;min-width:0;max-width:60%}.wlat{color:var(--muted);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
 .words .en{color:var(--muted);font-size:14px;text-align:left}
 .words .kw{font-size:14px}
 .dangerlink{align-self:center;background:none;border:none;color:var(--again);font-weight:700;padding:12px;min-height:44px}
@@ -530,7 +531,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=83;
+const INSTR=14, APP_VERSION=84;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -1970,7 +1971,7 @@ function deckMatch(n){const t=normFind(deckQ).split(' ').filter(Boolean);if(!t.l
 function deckRows(ns){const byNote=cardsByNote(),mark=n=>{const st=stageOf(byNote.get(n.id));return st?STAGES[st][0]:''},vis=ns.filter(deckMatch);
   return `${sel?`<div class="selhead"><button class="btn small" data-act="selAll">${vis.length&&vis.every(n=>sel.has(n.id))?'Clear all':'Select all'}</button><button class="btn small primary" data-act="selDone">Done</button></div>`
       :`<div class="selhead"><p class="fine" style="margin:0">✏️ Tap a word to edit, hide or delete it.</p><button class="btn small" data-act="selStart">☑️ Select</button></div>`}
-    <div class="words">`+vis.map(n=>`<button class="wrow${n.hidden?' hid':''}${sel&&sel.has(n.id)?' on':''}" data-act="${sel?'selTog':'card'}" data-id="${esc(n.id)}"${sel?` aria-pressed="${sel.has(n.id)}"`:''}>${sel?`<span class="tick" aria-hidden="true">${sel.has(n.id)?'✓':''}</span>`:''}${picUrl(n)?`<img class="thumb" src="${picUrl(n)}" alt="">`:''}<span class="en" style="flex:1">${n.hidden?'🙈 ':tagsOf(n).length?tagsOf(n).map(t=>TAGS[t][0]).join('')+' ':''}${esc(n.meaning)}</span><span class="ar" lang="ar"><span class="kw">${n.hidden?'':mark(n)}</span> ${esc(n.word)}</span></button>`).join('')+`</div>${vis.length?'':'<p class="fine">No words match.</p>'}`}
+    <div class="words">`+vis.map(n=>`<button class="wrow${n.hidden?' hid':''}${sel&&sel.has(n.id)?' on':''}" data-act="${sel?'selTog':'card'}" data-id="${esc(n.id)}"${sel?` aria-pressed="${sel.has(n.id)}"`:''}>${sel?`<span class="tick" aria-hidden="true">${sel.has(n.id)?'✓':''}</span>`:''}${picUrl(n)?`<img class="thumb" src="${picUrl(n)}" alt="">`:''}<span class="en" style="flex:1">${n.hidden?'🙈 ':tagsOf(n).length?tagsOf(n).map(t=>TAGS[t][0]).join('')+' ':''}${esc(n.meaning)}</span><span class="wside"><span class="ar" lang="ar"><span class="kw">${n.hidden?'':mark(n)}</span> ${esc(n.word)}</span>${n.latin?`<span class="wlat" dir="ltr">${esc(n.latin)}</span>`:''}</span></button>`).join('')+`</div>${vis.length?'':'<p class="fine">No words match.</p>'}`}
 function deckPage(){
   const d=S.decks.find(x=>x.id===deckId);if(!d){view='home';return home()}
   const ns=deckNotes(d.id), byNote=cardsByNote();
