@@ -1663,8 +1663,10 @@ let waysFrom='words', waysOpen=null;
 function helpPage(){
   return `<div class="page"><div class="top" style="display:flex"><button class="ghost" data-act="home">‹ Home</button></div>
     <div class="dhead"><span class="ic" aria-hidden="true">❓</span><div><h1>Help</h1><p>Tap a question</p></div></div>
-    ${HELP.map(([g,qs])=>`<section class="hgrp"><h2>${esc(g)}</h2><div class="hlist">${qs.map(([id,q,a,btn])=>`<details class="hq" id="h-${id}" ${helpOpen===id?'open':''}><summary>${esc(q)}</summary><div class="ha"><p>${a}</p>${btn||''}</div></details>`).join('')}</div></section>`).join('')}</div>`;
+    ${HELP.map(([g,qs])=>`<section class="hgrp"><h2>${esc(g)}</h2><div class="hlist">${qs.map(([id,q,a,btn])=>`<details class="hq" id="h-${id}" ${helpOpen===id?'open':''}><summary>${esc(q)}</summary><div class="ha"><p>${a}</p>${id==='today'?todayNow():''}${btn||''}</div></details>`).join('')}</div></section>`).join('')}</div>`;
 }
+/* v86: the full count lives here, not on Home */
+const todayNow=()=>{const c=counts();return `<p class="fine">Right now: ${plural(c.due,'card')} to review · ${plural(c.newToday,'new word')} today.${backlogged()?' New words come slower while there are more than '+BACKLOG+' reviews.':''}</p>`};
 const info=(id,label)=>`<button class="infob" data-act="help" data-q="${id}" aria-label="Help: ${esc(label)}">ⓘ</button>`;
 
 /* ---------- views ---------- */
