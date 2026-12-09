@@ -343,6 +343,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .tile span{font-size:13px;color:var(--muted);line-height:1.2;display:block}
 .today .line{display:flex;gap:16px;font-size:15px;color:var(--muted);flex-wrap:wrap}
 .today .line b{color:var(--ink);font-variant-numeric:tabular-nums}
+.today .goalline{flex-wrap:nowrap;gap:10px;white-space:nowrap}
 .btn.focus{width:100%;min-height:52px;font-size:17px}
 .decklist{display:flex;flex-direction:column;gap:8px}
 .deckrow{display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:12px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--ink);width:100%}
@@ -531,7 +532,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=85;
+const INSTR=14, APP_VERSION=86;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -683,6 +684,8 @@ const saveCard=c=>write(['cards'],t=>t.objectStore('cards').put(c)).catch(()=>{s
 /* ---------- scheduling ---------- */
 const isDue=c=>(c.state==='review'||c.state==='learning')&&c.due<today0()+DAY;
 const BACKLOG=100;
+/* v86: reviews come in rounds of 20, so a pile never feels endless. Rounds are counted per sitting-day. */
+const ROUND=20;let roundsDay={k:'',n:0};
 const backlogged=()=>!isKid()&&S.cards.filter(isDue).length>BACKLOG;
 /* v74: behind on reviews → new words slow to a third (at least 3), they don't stop */
 const newCap=()=>{const base=S.settings.newPerDay+(S.newDone.extra||0);return backlogged()?Math.min(base,Math.max(3,Math.ceil(base/3))):base};
@@ -1575,7 +1578,7 @@ const HELP=[
   ['tutorial','Go through the tutorial again','Three short levels: 🎯 practice, 📥 import a lesson, 💾 back up. Do any of them again. Your cards don’t change.','<button class="btn small" data-act="tutList">🎓 Open the tutorial</button>']]],
  ['Daily review',[
   ['streak','What counts for my streak?','A day counts when you do <b>15 minutes of review</b>, or clear everything due. One rest day a week keeps your streak. Tap a day on the week strip to plan it, or just take it. 🎯 Focus practice is extra and doesn’t count.'],
-  ['today','Too many cards today','Stop at 15 minutes. Kelma tells you when you get there. Leftover cards wait for tomorrow. Have more time? Tap <b>Keep going</b>.'],
+  ['today','How today works','Do <b>15 minutes</b> of review. Cards come in rounds of '+ROUND+', so you can stop after any round. Leftover cards wait for tomorrow. Have more time? Do another round.'],
   ['stages','My words stay at 🌱','Each card of a word comes the day after the one before: 👂 hear, then 👁️ see, then 🗣️ say. A word reaches 🌿 once all its cards are right. That takes at least 3 days, or 2 for words without audio.'],
   ['wrong','A card is wrong','While reviewing, tap ✏️. Or go to 📚 Decks, open the deck and tap the word. Fix the text, replace the audio, hide it or delete it. Your progress is kept.'],
   ['order','Which deck do new words come from?','From the top deck in <b>📚 Decks → ↕️ Order for new words</b>. When it runs out, the next deck starts. Move decks with ▲ ▼, or ⏸ pause one. New decks join the bottom. Reviews always come from every deck, oldest-due first.'],
@@ -1706,9 +1709,8 @@ function home(){
     ${c.today?`<div class="line"><span>📅 Today: <b>${c.today}</b> card${c.today===1?'':'s'} · about ${Math.max(1,Math.round(c.today/2.5))} min</span></div><button class="btn primary" data-act="study">▶️ Start</button>`:`<button class="btn primary" disabled>🎉 Done for today</button>${more?`<button class="btn focus" data-act="bonus">⭐ Bonus: 5 more cards</button>`:''}`}
     </section>`;
   }else h+=`<section class="today" aria-label="Review">
-    <div class="line"><span>🔁 <b>${c.due}</b> to review</span><span>✨ <b>${c.newToday}</b> new</span><span class="sp"></span>${info('today','How today works')}</div>
-    ${backlogged()?`<p class="paused">🐢 Fewer new words (${newCap()} a day) while you catch up. All of them come back once reviews are under ${BACKLOG}.</p>`:''}
-    ${total&&dayMet(iso(Date.now()))?`<p class="doneday">✓ Done for today</p><button class="btn keepgo" data-act="study">Keep going (${total} more)</button>`:total?`<button class="btn primary" data-act="study">▶️ Start review</button>`:c.ready?`<button class="btn primary" data-act="learnMore">✓ Reviews done · ＋ Learn ${Math.min(10,c.ready)} more</button>`:`<button class="btn primary" disabled>✓ All reviews done</button>`}
+    <div class="line goalline"><span>🎯 Today: <b>${todayMs()>=60000&&!dayMet(iso(Date.now()))?Math.min(15,Math.floor(todayMs()/60000))+' / 15 min':'15 min'}</b></span><span>rounds of ${ROUND}</span><span class="sp"></span>${info('today','How today works')}</div>
+    ${total&&dayMet(iso(Date.now()))?`<p class="doneday">✓ Done for today</p><button class="btn keepgo" data-act="study">Keep going: one more round</button>`:total?`<button class="btn primary" data-act="study">▶️ Start review</button>`:c.ready?`<button class="btn primary" data-act="learnMore">✓ Reviews done · ＋ Learn ${Math.min(10,c.ready)} more</button>`:`<button class="btn primary" disabled>✓ All reviews done</button>`}
     <div class="fprow"><button class="btn focus" data-act="pick">🎯 Focus practice</button>${info('practice','Focus practice')}</div></section>`;
   if(!kid&&CUR==='main'&&!ownDecks().length&&!(S.setup&&S.setup.lessonTipClosed))h+=`<section class="lessontip"><button class="lt-go" data-act="lesson">📝 <b>Next: add your first lesson</b> <span aria-hidden="true">›</span></button><button class="lt-x" data-act="closeLessonTip" aria-label="Close">✕</button></section>`;
   const latest=sortedDecks()[0];
@@ -2558,6 +2560,8 @@ function done(){
   const summary=`<div class="summary"><div><b>${sess.answered}</b><span>cards</span></div><div><b>✨ ${sess.newWords||0}</b><span>new words</span></div><div><b>⬆️ ${up}</b><span>${up?[toG?toG+' to 🌿':'',toW?toW+' to 🌳':''].filter(Boolean).join(' · '):'moved up'}</span></div></div>`;
   if(sess.tut){if(!(S.badges||{})['first-review']){const got={...(S.badges||{}),'first-review':iso(Date.now())};S.badges=got;write(['meta'],t=>t.objectStore('meta').put(got,'badges')).catch(()=>{});setTimeout(()=>celebrate('🏅','First review done',quoteFor('badge')),300)}
     return `<div class="done"><span class="big" aria-hidden="true">✅</span><h3>Done for now</h3>${summary}${quoteHtml(quoteFor('done'))}<p class="fine">Your milestones and progress live in 📈 Progress.</p><div class="row"><button class="btn primary" data-act="tutJourney">Next: one word’s journey ›</button></div></div>`}
+  if(sess.more>0){const r=sess.round||1;
+    return `<div class="done"><span class="big" aria-hidden="true">${met?'🔥':'✅'}</span><h3>Round ${r} done</h3>${summary}${met?`<p>✓ Done for today · 🔥 ${n} ${n===1?'day':'days'} in a row</p><p class="fine">Another round is extra.</p>`:streakLine}<div class="row"><button class="btn${met?'':' primary'}" data-act="nextRound">▶️ Another round</button><button class="btn${met?' primary':''}" data-act="exit">Back home</button></div></div>`}
   return `<div class="done"><span class="big" aria-hidden="true">${met?'🔥':'✅'}</span><h3>Done for now</h3>${summary}${streakLine}<p class="fine">${tom} card${tom===1?' is':'s are'} due tomorrow.</p>${quoteHtml(quoteFor('done'))}<div class="row">${counts().ready?`<button class="btn primary" data-act="learnMore">＋ Learn ${Math.min(10,counts().ready)} more</button>`:''}<button class="btn${counts().ready?'':' primary'}" data-act="exit">Back home</button></div></div>`;
 }
 const needsName=()=>STANDALONE&&!isKid()&&(!curProfile().name||curProfile().name==='Me');
@@ -2599,7 +2603,7 @@ function render(){
   if(view==='library'){app.innerHTML=libraryPage();return}
   if(view==='repeats'){app.innerHTML=repeatsPage();return}
   if(view==='help'){app.innerHTML=helpPage();if(helpOpen){const el=document.getElementById('h-'+helpOpen);if(el)setTimeout(()=>el.scrollIntoView({block:'center'}),0)}return}
-  if(view==='study'){if(!sess.queue.length&&sess.mode==='review')logCleared();app.innerHTML=sess.queue.length?study():done()}
+  if(view==='study'){if(!sess.queue.length&&sess.mode==='review'&&sess.more==null){sess.more=isKid()?0:buildQueue(null).length;if(!sess.more)logCleared()}app.innerHTML=sess.queue.length?study():done()}
   else if(view==='deck')app.innerHTML=deckPage();
   else if(view==='delete')app.innerHTML=deletePage();
   else if(view==='pick')app.innerHTML=pickPage();
@@ -3012,7 +3016,7 @@ async function begin(q,mode,deckIds,types){
   const before=new Map(),by=cardsByNote();q.forEach(id=>{const c=S.cards.find(x=>x.id===id);if(c&&!before.has(c.noteId))before.set(c.noteId,stageOf(by.get(c.noteId)))});
   sess={queue:q,urls,shown:false,answered:0,mode,deckIds,types,before,newWords:0};status=null;view='study';render();autoplay();
 }
-const startSession=()=>begin(buildQueue(null),'review');
+const startSession=()=>{const q=buildQueue(null);if(isKid())return begin(q,'review');const k=iso(Date.now());if(roundsDay.k!==k)roundsDay={k,n:0};roundsDay.n++;return begin(q.slice(0,ROUND),'review').then(()=>{if(sess)sess.round=roundsDay.n})};
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function practiceQueue(ids,types){const set=new Set(ids),ts=new Set(types||[]);return shuffle(S.cards.filter(c=>{const n=S.notes.get(c.noteId);return n&&set.has(n.deckId)&&(!ts.size||tagsOf(n).some(t=>ts.has(t)))}).map(c=>c.id))}
 async function practiceNotes(ids){const set=new Set(ids);if(sess)sess.urls.forEach(u=>URL.revokeObjectURL(u));await begin(shuffle(S.cards.filter(c=>set.has(c.noteId)).map(c=>c.id)),'practice',null,null);if(sess)sess.noteIds=ids}
@@ -3074,6 +3078,7 @@ function exit(){if(sess)sess.urls.forEach(u=>URL.revokeObjectURL(u));sess=null;p
 app.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el||el.disabled)return;clickEl=el;const a=el.dataset.act,id=el.dataset.id;
   if(a==='study')startSession();
+  else if(a==='nextRound'){if(sess)sess.urls.forEach(u=>URL.revokeObjectURL(u));startSession()}
   else if(a==='learnMore'){S.newDone.extra=(S.newDone.extra||0)+10;saveMeta();if(sess)sess.urls.forEach(u=>URL.revokeObjectURL(u));startSession()}
   else if(a==='pick')pickOpen();
   else if(a==='pmode'){pickMode=el.dataset.m||null;render();window.scrollTo(0,0)}
