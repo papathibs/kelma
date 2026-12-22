@@ -532,7 +532,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 <script>
 (function(){
 const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-const INSTR=14, APP_VERSION=88;
+const INSTR=14, APP_VERSION=89;
 /* A card can have several tags; n.tag keeps the first one for older code and older Kelma versions. */
 const parseTags=c=>{let t=Array.isArray(c.tags)?c.tags:String(c.tags||c.tag||'').split(/[,/+;\s]+/);t=t.map(x=>String(x).toLowerCase().trim()).filter(x=>TAGS[x]);return [...new Set(t)]};
 /* Automatic tags: only what a pattern makes certain. Everything else stays blank for the person or Claude. */
@@ -689,6 +689,10 @@ const ROUND=20;let roundsDay={k:'',n:0};
 const backlogged=()=>!isKid()&&S.cards.filter(isDue).length>BACKLOG;
 /* v74: behind on reviews → new words slow to a third (at least 3), they don't stop */
 const newCap=()=>{const base=S.settings.newPerDay+(S.newDone.extra||0);return backlogged()?Math.min(base,Math.max(3,Math.ceil(base/3))):base};
+/* v89: true only when the backlog really lowers today's number */
+const slowed=()=>newCap()<S.settings.newPerDay+(S.newDone.extra||0);
+/* v89: a word is new on the day its first card was seen, whichever card that was. Words with an undated older card started before dates were kept, so they are left out. */
+function wordStarts(){const m=new Map();S.cards.forEach(c=>{if(c.state==='new')return;const t=c.firstSeen||0,o=m.get(c.noteId);m.set(c.noteId,o===undefined?t:Math.min(o,t))});return [...m.values()].filter(Boolean)}
 const newLeft=()=>Math.max(0,newCap()-S.newDone.count);
 /* Kid profiles: a hard cap on cards answered per day (reviews + new). Overdue cards just wait for another day. */
 const capLeft=()=>Math.max(0,(S.settings.cap||15)+(S.newDone.capExtra||0)-(S.newDone.done||0));
@@ -1588,7 +1592,7 @@ const HELP=[
   ['wrong','A card is wrong','While reviewing, tap ✏️. Or go to 📚 Decks, open the deck and tap the word. Fix the text, replace the audio, hide it or delete it. Your progress is kept.'],
   ['order','Which deck do new words come from?','From the top deck in <b>📚 Decks → ↕️ Order for new words</b>. When it runs out, the next deck starts. Move decks with ▲ ▼, or ⏸ pause one. New decks join the bottom. Reviews always come from every deck, oldest-due first.'],
   ['practice','What is Focus practice?','Extra drilling on the decks you pick. It doesn’t change when cards come back, and it doesn’t count toward your 15 minutes.'],
-  ['paused','New words stopped coming','More than 100 reviews are waiting, so new words pause until you catch up. Keep doing your 15 minutes a day.'],
+  ['paused','Few or no new words','Words you’ve started come first. Each has up to 3 cards (👂 👁️ 🗣️), and they share your daily number with brand-new words. When more than '+BACKLOG+' reviews are waiting, that number also drops to about a third until you catch up. Keep doing your 15 minutes a day.'],
   ['sound','No sound','Tap ▶ on the card. Phones sometimes block the first sound until you tap.']]],
  ['Lessons',[
   ['ways','Ideas for practicing with my helper','A few ideas to try with your helper, out and about, or on your own. Pick any, or none.','<button class="btn small" data-act="waysOpen" data-from="help">🧩 Ways to practice</button>'],
@@ -1671,7 +1675,7 @@ function helpPage(){
     ${HELP.map(([g,qs])=>`<section class="hgrp"><h2>${esc(g)}</h2><div class="hlist">${qs.map(([id,q,a,btn])=>`<details class="hq" id="h-${id}" ${helpOpen===id?'open':''}><summary>${esc(q)}</summary><div class="ha"><p>${a}</p>${id==='today'?todayNow():''}${btn||''}</div></details>`).join('')}</div></section>`).join('')}</div>`;
 }
 /* v86: the full count lives here, not on Home */
-const todayNow=()=>{const c=counts();return `<p class="fine">Right now: ${plural(c.due,'card')} to review · ${plural(c.newToday,'new word')} today.${backlogged()?' New words come slower while there are more than '+BACKLOG+' reviews.':''}</p>`};
+const todayNow=()=>{const c=counts();return `<p class="fine">Right now: ${plural(c.due,'card')} to review · ${plural(c.newToday,'new card')} today.${slowed()?' New words come slower while there are more than '+BACKLOG+' reviews.':''}</p>`};
 const info=(id,label)=>`<button class="infob" data-act="help" data-q="${id}" aria-label="Help: ${esc(label)}">ⓘ</button>`;
 
 /* ---------- views ---------- */
@@ -1717,6 +1721,7 @@ function home(){
     </section>`;
   }else h+=`<section class="today" aria-label="Review">
     <div class="line goalline"><span>🎯 Today: <b>${todayMs()>=60000&&!dayMet(iso(Date.now()))?Math.min(todayGoal(),Math.floor(todayMs()/60000))+' / '+todayGoal()+' min':todayGoal()+' min'}</b></span><span>rounds of ${ROUND}</span><span class="sp"></span>${info('today','How today works')}</div>
+    ${slowed()&&c.ready?`<p class="paused">🐢 Fewer new words while you catch up</p>`:''}
     ${total&&dayMet(iso(Date.now()))?`<p class="doneday">✓ Done for today</p><button class="btn keepgo" data-act="study">Keep going: one more round</button>`:total?`<button class="btn primary" data-act="study">▶️ Start review</button>`:c.ready?`<button class="btn primary" data-act="learnMore">✓ Reviews done · ＋ Learn ${Math.min(10,c.ready)} more</button>`:`<button class="btn primary" disabled>✓ All reviews done</button>`}
     <div class="fprow"><button class="btn focus" data-act="pick">🎯 Focus practice</button>${info('practice','Focus practice')}</div></section>`;
   if(!kid&&CUR==='main'&&!ownDecks().length&&!(S.setup&&S.setup.lessonTipClosed))h+=`<section class="lessontip"><button class="lt-go" data-act="lesson">📝 <b>Next: add your first lesson</b> <span aria-hidden="true">›</span></button><button class="lt-x" data-act="closeLessonTip" aria-label="Close">✕</button></section>`;
@@ -2006,7 +2011,7 @@ function weekRange(mon){const a=new Date(mon),b=new Date(addDays(mon,6));
   return a.getMonth()===b.getMonth()?`${MON3[a.getMonth()]} ${a.getDate()}–${b.getDate()}, ${b.getFullYear()}`:`${MON3[a.getMonth()]} ${a.getDate()} – ${MON3[b.getMonth()]} ${b.getDate()}, ${b.getFullYear()}`}
 function weekStats(mon){
   let cards=0,days=0;for(let i=0;i<7;i++){const k=iso(addDays(mon,i));cards+=(S.log[k]||{n:0}).n;if(dayMet(k))days++}
-  const end=addDays(mon,7);const fresh=S.cards.filter(c=>c.type==='recognition'&&c.firstSeen&&c.firstSeen>=mon&&c.firstSeen<end).length;
+  const end=addDays(mon,7);const fresh=wordStarts().filter(t=>t>=mon&&t<end).length;
   return {cards,days,fresh};
 }
 async function makeWeekCard(){
@@ -2068,7 +2073,7 @@ function comingUp(){
   const by=cardsByNote();let waiting=0;S.decks.forEach(d=>{if(!isPaused(d.id))waiting+=freshLeft(d.id)});
   const per=S.settings.newPerDay||0;const doneToday=Math.min(per,S.newDone.day===iso(t0)?S.newDone.count:0);
   const daysNeeded=per?Math.ceil(Math.max(0,waiting-(per-doneToday))/per):null;
-  return {days,waiting,per,daysNeeded,paused:backlogged()}}
+  return {days,waiting,per,daysNeeded,slow:slowed()}}
 function svgDays(vals){
   const W=340,H=110,bw=W/7,mx=Math.max(...vals,1),t0=today0();
   const bars=vals.map((v,i)=>{const h=Math.round((v/mx)*(H-34));const lab=i===0?'Today':i===1?'Tmrw':DOW[new Date(addDays(t0,i)).getDay()];
@@ -2088,7 +2093,7 @@ function progressPage(){
   const snapKeys=Object.keys(S.snaps||{}).sort();const byWeek=new Map();snapKeys.forEach(k=>{const wk=mondayOf(Date.parse(k+'T00:00:00'));byWeek.set(wk,{...S.snaps[k],label:`${MON3[new Date(wk).getMonth()]} ${new Date(wk).getDate()}`})});
   const pts=[...byWeek.values()].slice(-12);
   const months=new Map();Object.keys(S.log).forEach(k=>{const mk=k.slice(0,7);const o=months.get(mk)||{days:0,cards:0,fresh:0};o.cards+=S.log[k].n||0;if(dayMet(k))o.days++;months.set(mk,o)});
-  S.cards.forEach(c=>{if(c.type==='recognition'&&c.firstSeen){const mk=iso(c.firstSeen).slice(0,7);const o=months.get(mk)||{days:0,cards:0,fresh:0};o.fresh++;months.set(mk,o)}});
+  wordStarts().forEach(t=>{const mk=iso(t).slice(0,7);const o=months.get(mk)||{days:0,cards:0,fresh:0};o.fresh++;months.set(mk,o)});
   const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const monthRows=[...months.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6).map(([k,o])=>`<div class="mrow"><b>${MN[+k.slice(5,7)-1]}</b><span>${plural(o.days,'day')} · ${plural(o.cards,'card')} · ${plural(o.fresh,'new word')}</span></div>`).join('');
   const C=comingUp(),wk=C.days.reduce((x,y)=>x+y,0),SL=slippingWords(),thisWk=weeks[weeks.length-1],nx=nextUp(m);
@@ -2117,7 +2122,7 @@ function statPage(){
   const head=(em,t,sub)=>`<div class="page progpage"><div class="top" style="display:flex"><button class="ghost" data-act="progress">‹ Progress</button></div><div class="dhead"><span class="ic" aria-hidden="true">${em}</span><div><h1>${t}</h1>${sub?`<p>${sub}</p>`:''}</div></div>${statusBox()}`;
   let b='';
   if(statKey==='coming'){const C=comingUp(),wk=C.days.reduce((x,y)=>x+y,0);b=head('📅','Coming up',`${C.days[1]} tomorrow · ${wk} in the next 7 days`)+`<section class="sec">${svgDays(C.days)}
-      <p>${C.waiting?(C.paused?`${plural(C.waiting,'new word')} waiting. New words are paused until your reviews are under ${BACKLOG}.`:C.per?`${plural(C.waiting,'new word')} waiting. At ${C.per} a day, you’ll have started them all ${C.daysNeeded===0?'today':'by '+fmtDay(addDays(today0(),C.daysNeeded))}.`:`${plural(C.waiting,'new word')} waiting. New words are set to 0 a day in Settings.`):'No new words waiting. Add a lesson to get more.'}</p>
+      <p>${C.waiting?(C.slow?`${plural(C.waiting,'new word')} waiting. New words come slower until you have ${BACKLOG} reviews or fewer. Words you’ve started come first.`:C.per?`${plural(C.waiting,'new word')} waiting. At ${C.per} a day, you’ll have started them all ${C.daysNeeded===0?'today':'by '+fmtDay(addDays(today0(),C.daysNeeded))}.`:`${plural(C.waiting,'new word')} waiting. New words are set to 0 a day in Settings.`):'No new words waiting. Add a lesson to get more.'}</p>
       <p class="fine">Missed cards come back sooner, so later days can grow.</p></section>`}
   if(statKey==='slipping'){const SL=slippingWords();b=head('🔁','Words that keep slipping',SL.length?plural(SL.length,'word'):'None right now')+`<section class="sec">
       <p>You’ve gotten these right before, but missed them again 4 or more times.</p>
@@ -3032,7 +3037,7 @@ function startPractice(ids,types){if(sess)sess.urls.forEach(u=>URL.revokeObjectU
 function stopSound(){try{player.pause();player.currentTime=0}catch(e){}}
 function grade(g){
   const c=S.cards.find(x=>x.id===sess.queue[0]);if(!c)return;stopSound();
-  if(c.state==='new'){S.newDone.count++;saveMeta();c.firstSeen=Date.now();if(c.type==='recognition')sess.newWords++}
+  if(c.state==='new'){S.newDone.count++;saveMeta();c.firstSeen=Date.now();if(!S.cards.some(x=>x.noteId===c.noteId&&x.state!=='new'))sess.newWords++}
   sess.queue.shift();logAnswer(Math.max(0,Math.min(CARD_MAX,Date.now()-(sess.t0||Date.now()))));
   if(g===0){
     if(c.state==='review'){c.lapses++;c.ease=Math.max(1.3,+(c.ease-0.2).toFixed(2));c.interval=Math.max(1,Math.round(c.interval*0.3))}
